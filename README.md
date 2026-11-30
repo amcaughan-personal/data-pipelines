@@ -44,7 +44,7 @@ infra/         Terragrunt: image registries, S3 buckets, Glue databases, pod rol
 ### Foundations
 - [x] Terragrunt layout like the other repos (`root.hcl`, `.tool-versions`, CI plan, drift check)
 - [x] personal-infra: plan and apply roles for this repo, its `infra-production` environment, required checks; `terragrunt-apply` on main (plan in the run summary, then apply after approval)
-- [ ] ECR repositories for the `ingest` and `dbt` images, and CI that builds and pushes them
+- [x] ECR repositories for the `ingest` and `dbt` images, and CI that builds and pushes them (`images` workflow; ingest now, dbt once it exists)
 - [x] `infra/`: the lake (one bucket, a Glue database per layer, an Athena workgroup), and the pod role `data-pipelines-pod-tasks` (S3, Glue, Athena), trusting only `pods.eks.amazonaws.com` with `kubernetes-namespace = data-pipelines` and `kubernetes-service-account = tasks`
 
 ### The first pipeline (payments, hourly)
