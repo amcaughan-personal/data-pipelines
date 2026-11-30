@@ -37,3 +37,9 @@ updates:
     directory: /ingest
     cooldown:
       default-days: 7
+  - package-ecosystem: helm
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
+    directory: /k8s
+    cooldown:
+      default-days: 7
