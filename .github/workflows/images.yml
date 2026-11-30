@@ -1,0 +1,62 @@
+name: images
+
+# Builds each image this repo runs and pushes it to its registry, tagged with the commit.
+# Pushing changes nothing that runs: a pipeline uses an image once its DAG names the tag.
+# Runs in the `images` environment, whose role (personal-infra) may only push to this repo's
+# registries; IMAGES_ROLE_ARN and REGISTRY are that environment's secrets.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ingest/**"
+      - "pipelines/**"
+      - ".github/workflows/images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: images
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS as the images role
+    strategy:
+      matrix:
+        image: [ingest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.IMAGES_ROLE_ARN }}
+          aws-region: us-east-2
+          role-session-name: gha-images-${{ github.run_id }}-${{ github.run_attempt }}
+          mask-aws-account-id: true
+
+      # Built from the repo root (so the pipeline files are baked in); tags are immutable, so
+      # a commit that's already pushed is skipped.
+      - name: Build and push ${{ matrix.image }}
+        env:
+          REGISTRY: ${{ secrets.REGISTRY }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          repository="data-pipelines-$IMAGE"
+          if [ "$(aws ecr batch-get-image --repository-name "$repository" --image-ids imageTag="$GITHUB_SHA" \
+                --query 'length(images)' --output text)" != "0" ]; then
+            echo "$repository:$GITHUB_SHA is already pushed."
+            exit 0
+          fi
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker build --quiet --file "$IMAGE/Dockerfile" --tag "$REGISTRY/$repository:$GITHUB_SHA" .
+          docker push --quiet "$REGISTRY/$repository:$GITHUB_SHA"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/$repository:$GITHUB_SHA")"
+          echo "Pushed $repository:$GITHUB_SHA (${digest#*@})" >> "$GITHUB_STEP_SUMMARY"
