@@ -1,3 +1,10 @@
-# Docker builds use the repo root as context only to reach .tool-versions (see .devcontainer).
+# Docker builds use the repo root as context: the dev container only to reach .tool-versions,
+# the ingest image to reach ingest/ and the pipeline files.
 *
 !.tool-versions
+!ingest/pyproject.toml
+!ingest/uv.lock
+!ingest/.python-version
+!ingest/src/
+!pipelines/
+**/__pycache__
