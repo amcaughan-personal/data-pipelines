@@ -48,8 +48,8 @@ infra/         Terragrunt: image registries, S3 buckets, Glue databases, pod rol
 - [x] `infra/`: the lake (one bucket, a Glue database per layer, an Athena workgroup), and the pod role `data-pipelines-pod-tasks` (S3, Glue, Athena), trusting only `pods.eks.amazonaws.com` with `kubernetes-namespace = data-pipelines` and `kubernetes-service-account = tasks`
 
 ### The first pipeline (payments, hourly)
-- [ ] `pipelines/payments.yaml`: the API spec, schedule and models
-- [ ] `ingest/`: pull an hour's window from the API and write it to S3 (tested locally against the API)
+- [x] `pipelines/payments.yaml`: the API spec and schedule (models come with `dbt/`)
+- [x] `ingest/`: pull a window from the API and write it to S3, one file per hour (tested locally against the API); image built locally
 - [ ] `dbt/`: bronze, silver and gold models for payments (run locally against Athena)
 - [ ] `dags/`: generate a DAG per pipeline; ingest, then dbt, as KubernetesPodOperator tasks
 
