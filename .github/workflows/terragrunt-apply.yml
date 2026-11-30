@@ -30,7 +30,7 @@ jobs:
 
   plan:
     needs: supersede
-    uses: amcaughan-personal/shared-workflows/.github/workflows/terragrunt-plan.yml@3a3cd85057b27925812420e094c0222885a2aa87 # v2.6.2
+    uses: amcaughan-personal/shared-workflows/.github/workflows/terragrunt-plan.yml@9f82d98c78a260b6c5fd9d53d592243534ac76f1 # v2.7.0
     permissions:
       contents: read
       id-token: write # to sign in to AWS as the read-only plan role
@@ -48,13 +48,16 @@ jobs:
     concurrency:
       group: terragrunt-apply
       cancel-in-progress: false
-    uses: amcaughan-personal/shared-workflows/.github/workflows/terragrunt-apply.yml@3a3cd85057b27925812420e094c0222885a2aa87 # v2.6.2
+    uses: amcaughan-personal/shared-workflows/.github/workflows/terragrunt-apply.yml@9f82d98c78a260b6c5fd9d53d592243534ac76f1 # v2.7.0
     permissions:
       contents: read
       id-token: write # to sign in to AWS as the apply role
     with:
       terragrunt_working_dir: infra/terragrunt/live
       environment: infra-production
+      # What the infrastructure depends on (the same paths that start this workflow): an
+      # approved run still applies if later commits changed only other files.
+      infra_paths: infra pipelines .tool-versions
       aws_region: us-east-2
     secrets:
       aws_role_arn: ${{ secrets.APPLY_ROLE_ARN }}
