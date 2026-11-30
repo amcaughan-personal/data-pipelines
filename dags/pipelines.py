@@ -16,6 +16,7 @@ import pendulum
 import yaml
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from airflow.sdk import DAG
+from airflow.timetables.interval import CronDataIntervalTimetable
 from kubernetes.client import models as k8s
 
 # git-sync checks out the whole repo; this file is in its dags/.
@@ -62,7 +63,9 @@ for path in sorted(PIPELINES_DIR.glob("*.yaml")):
     with DAG(
         dag_id=path.stem,
         description=definition["description"],
-        schedule=definition["schedule"],
+        # Each run covers one interval of the schedule (e.g. an hour), which ingest lands.
+        # Airflow 3's default for a cron schedule gives runs no interval.
+        schedule=CronDataIntervalTimetable(definition["schedule"], timezone="UTC"),
         start_date=pendulum.parse(definition["start"]),
         catchup=False,
         max_active_runs=1,
