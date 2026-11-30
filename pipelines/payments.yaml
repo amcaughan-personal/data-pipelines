@@ -2,11 +2,12 @@
 # data-simulator API one hour at a time.
 #
 # Everything about the pipeline is here: when it runs, and each feed's request and the
-# columns it must come back with. The ingest image reads it.
+# columns it must come back with. The ingest image and the raw Glue tables
+# (infra/terragrunt/live/raw-tables) read it.
 
 description: "Card transactions at a small payments company's merchants."
 schedule: "@hourly"
-# The first hour to pull.
+# The first hour to pull; the _history raw tables start on its day.
 start: "2026-11-01T00:00:00Z"
 
 feeds:
@@ -14,7 +15,8 @@ feeds:
   transactions:
     endpoint: /v1/streams/window
     # The columns and types the API must return (its response's `types`). Ingest checks
-    # every response against them before writing anything.
+    # every response against them before writing anything; the raw tables' columns come
+    # from here too.
     columns:
       timestamp: timestamp
       merchant_id: string
