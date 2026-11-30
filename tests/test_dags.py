@@ -1,0 +1,52 @@
+"""The DAGs, checked in the Airflow image the cluster runs (see .github/workflows/dags.yml).
+
+Catches what would otherwise only show up on a cluster: a DAG that doesn't import, a schedule
+whose runs have no time window, or task arguments that don't render.
+"""
+
+from pathlib import Path
+
+import pendulum
+import pytest
+from airflow.models.dagbag import DagBag
+
+DAGS_DIR = Path(__file__).resolve().parent.parent / "dags"
+PIPELINES = sorted(p.stem for p in (DAGS_DIR.parent / "pipelines").glob("*.yaml"))
+
+
+@pytest.fixture(scope="module")
+def dagbag():
+    return DagBag(dag_folder=str(DAGS_DIR), include_examples=False)
+
+
+def test_dags_import(dagbag):
+    assert dagbag.import_errors == {}
+
+
+def test_one_dag_per_pipeline(dagbag):
+    assert sorted(dagbag.dag_ids) == PIPELINES
+
+
+@pytest.mark.parametrize("pipeline", PIPELINES)
+def test_runs_cover_a_whole_interval(dagbag, pipeline):
+    dag = dagbag.dags[pipeline]
+    run = dag.timetable.next_dagrun_info(last_automated_data_interval=None, restriction=_from(dag))
+    assert run.data_interval.end > run.data_interval.start
+
+
+@pytest.mark.parametrize("pipeline", PIPELINES)
+def test_ingest_arguments_render(dagbag, pipeline):
+    dag = dagbag.dags[pipeline]
+    run = dag.timetable.next_dagrun_info(last_automated_data_interval=None, restriction=_from(dag))
+    context = {"data_interval_start": run.data_interval.start, "data_interval_end": run.data_interval.end}
+    for task in dag.tasks:
+        args = task.render_template(task.arguments, context)
+        start, end = args[args.index("--start") + 1], args[args.index("--end") + 1]
+        assert pendulum.parse(end) > pendulum.parse(start), task.task_id
+        assert args[args.index("--pipeline") + 1] == pipeline
+
+
+def _from(dag):
+    from airflow.timetables.base import TimeRestriction
+
+    return TimeRestriction(earliest=dag.start_date, latest=None, catchup=True)
