@@ -23,6 +23,6 @@ variable "statements" {
 }
 
 variable "permissions_boundary_name" {
-  description = "personal-infra's permissions boundary for this repo's roles (from root.hcl)."
+  description = "The permissions boundary every role this repo creates carries (personal-infra)."
   type        = string
 }

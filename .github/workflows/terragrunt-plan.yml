@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "infra/**"
+      - "pipelines/**" # feeds define the raw tables
       - ".tool-versions"
       - ".github/workflows/terragrunt-plan.yml"
 

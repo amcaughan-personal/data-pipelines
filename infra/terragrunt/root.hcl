@@ -23,7 +23,7 @@ locals {
 }
 
 # personal-infra's boundary for this repo's IAM roles (see its github-ci-apply-role module).
-# Every module that creates a role attaches it.
+# Every unit that creates a role passes it to the role's module.
 inputs = {
   permissions_boundary_name = "github-ci-boundary-data-pipelines"
 }
