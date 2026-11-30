@@ -35,8 +35,11 @@ dags/          one DAG generator reading pipelines/
 ingest/        one container image: an API spec in, raw JSON lines in S3 out
 dbt/           one dbt project, models/<pipeline>/
 k8s/           what Argo CD deploys into this repo's namespace
-infra/         Terragrunt: image registries, S3 buckets, Glue databases, pod roles named
-               data-pipelines-pod-*. One environment, like the cluster: stacks are live/<stack>
+infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue database,
+               Athena workgroup, ECR repository, pod role). live/<stack>/main.tf wires them
+               together; a stack that reads another's outputs lists those dependencies in
+               dependencies.hcl. One environment, like the cluster. Pod roles are named
+               data-pipelines-pod-*
 ```
 
 ## To do

@@ -22,8 +22,14 @@ locals {
   }
 }
 
+# Each stack under live/ is a main.tf that wires together modules from modules/ by relative
+# path. The double slash copies all of infra/terragrunt, so those paths resolve.
+terraform {
+  source = "${get_repo_root()}/infra/terragrunt//${path_relative_to_include()}"
+}
+
 # personal-infra's boundary for this repo's IAM roles (see its github-ci-apply-role module).
-# Every module that creates a role attaches it.
+# Every stack that creates a role passes it to the role's module.
 inputs = {
   permissions_boundary_name = "github-ci-boundary-data-pipelines"
 }
