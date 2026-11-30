@@ -57,11 +57,11 @@ infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue d
 - [x] `dags/`: generate a DAG per pipeline; ingest as a KubernetesPodOperator task per feed (dbt next)
 
 ### On the cluster
-- [ ] eks-platform: Airflow on Argo CD (KubernetesExecutor, git-sync from `dags/`, Postgres, task logs to S3), built on kind first
-- [ ] Decide where task pods run: in this repo's namespace (so they count against its budget and get its pod roles), via Airflow's pod template
-- [ ] Decide how Airflow reads live task logs: the tenant's network policy blocks traffic into the namespace from Airflow's, so either the tenant chart allows Airflow's namespace in, or logs come only from S3
-- [ ] eks-platform: onboard this repo: `gitops/tenants/data-pipelines/values.yaml` with its repo, `k8s` path, budget, and `podRoles` (e.g. `tasks: data-pipelines-pod-tasks`)
-- [ ] Run payments end to end on kind, then once on EKS
+- [x] Our own Airflow in `k8s/`, deployed into our namespace by eks-platform's Argo CD (KubernetesExecutor, git-sync from `dags/`, Postgres from the platform's CloudNativePG, task logs to S3), built on kind first
+- [x] Task pods run in our namespace: they count against its budget and get its pod roles
+- [x] Task logs: Airflow lives in our namespace, so it reads live logs directly; finished tasks' logs are in S3 (`logs/airflow` in the lake, role `data-pipelines-pod-airflow`)
+- [x] eks-platform: onboarded (`gitops/tenants/data-pipelines/values.yaml`: repo, `tasks` and `airflow` pod roles)
+- [ ] Run payments end to end on kind (done), then once on EKS
 
 ### More pipelines
 - [ ] IoT sensors every 5 minutes (anomalies), inventory daily

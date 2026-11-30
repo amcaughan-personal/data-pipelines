@@ -26,10 +26,20 @@ airflow:
   # What the DAGs need to build their tasks (dags/pipelines.py): the platform's account and
   # region, the data-simulator API, and which ingest image to run (bump the tag to deploy a
   # new ingest; the images workflow pushes one per commit that changes it).
+  # On the local kind cluster (no Pod Identity) the Secret aws-credentials stands in for the
+  # role; it doesn't exist on EKS.
   extraEnvFrom: |
     - configMapRef:
         name: aws
+    - secretRef:
+        name: aws-credentials
+        optional: true
   env:
+    # Task logs go to logs/airflow in our lake (built from the account in ConfigMap aws).
+    - name: AIRFLOW__LOGGING__REMOTE_BASE_LOG_FOLDER
+      value: s3://data-pipelines-lake-$(AWS_ACCOUNT_ID)/logs/airflow
+    - name: AIRFLOW_CONN_AWS_DEFAULT
+      value: aws://
     - name: API_URL
       value: https://d1dfbd1pkurhz5.cloudfront.net
     - name: INGEST_IMAGE_TAG
@@ -40,6 +50,9 @@ airflow:
   jwtSecretName: airflow-keys
 
   config:
+    logging:
+      remote_logging: "True"
+      remote_log_conn_id: aws_default
     core:
       auth_manager: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
       simple_auth_manager_all_admins: "True"
@@ -59,6 +72,9 @@ airflow:
   # Argo CD runs the migration on every sync (an Argo CD hook, not a Helm one); no FAB user to
   # create with the simple auth manager.
   migrateDatabaseJob:
+    serviceAccount:
+      create: false
+      name: airflow
     useHelmHooks: false
     jobAnnotations:
       argocd.argoproj.io/hook: Sync
@@ -66,25 +82,42 @@ airflow:
   createUserJob:
     enabled: false
 
+  # Every Airflow component runs as `airflow`, the service account the platform links to our
+  # role data-pipelines-pod-airflow (task logs in S3).
   apiServer:
+    serviceAccount:
+      create: false
+      name: airflow
     resources:
       requests: {cpu: 100m, memory: 768Mi}
       limits: {memory: 1Gi}
   scheduler:
+    serviceAccount:
+      create: false
+      name: airflow
     resources:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {memory: 1Gi}
   dagProcessor:
+    serviceAccount:
+      create: false
+      name: airflow
     resources:
       requests: {cpu: 100m, memory: 384Mi}
       limits: {memory: 768Mi}
   triggerer:
+    serviceAccount:
+      create: false
+      name: airflow
     persistence:
       enabled: false
     resources:
       requests: {cpu: 50m, memory: 256Mi}
       limits: {memory: 512Mi}
   workers:
+    serviceAccount:
+      create: false
+      name: airflow
     resources:
       requests: {cpu: 100m, memory: 384Mi}
       limits: {memory: 768Mi}
