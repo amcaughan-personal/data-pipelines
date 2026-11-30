@@ -6,7 +6,7 @@ Each pipeline pulls a feed from the [data-simulator API](https://github.com/amca
 lands it in S3 and models it with dbt on Athena. Every Airflow task runs as its own pod, so
 work scales onto spot nodes and back to nothing.
 
-**Status: not started.** This README is the plan.
+**Status: in progress.** The to-do list below is the plan, and tracks what's built.
 
 ## How it fits with eks-platform
 
@@ -35,13 +35,14 @@ dags/          one DAG generator reading pipelines/
 ingest/        one container image: an API spec in, raw JSON lines in S3 out
 dbt/           one dbt project, models/<pipeline>/
 k8s/           what Argo CD deploys into this repo's namespace
-infra/         S3 buckets, Glue databases, pod roles named data-pipelines-pod-* (Terragrunt)
+infra/         Terragrunt: image registries, S3 buckets, Glue databases, pod roles named
+               data-pipelines-pod-*. One environment, like the cluster: stacks are live/<stack>
 ```
 
 ## To do
 
 ### Foundations
-- [ ] Terragrunt layout like the other repos (`root.hcl`, `.tool-versions`, CI plan, drift check)
+- [x] Terragrunt layout like the other repos (`root.hcl`, `.tool-versions`, CI plan, drift check)
 - [ ] personal-infra: plan and apply roles for this repo, its `infra-*` environments, required checks
 - [ ] ECR repositories for the `ingest` and `dbt` images, and CI that builds and pushes them
 - [ ] `infra/`: the raw bucket, Glue databases, and the pod role `data-pipelines-pod-tasks` (S3, Glue, Athena), trusting only `pods.eks.amazonaws.com` with `kubernetes-namespace = data-pipelines` and `kubernetes-service-account = tasks`
