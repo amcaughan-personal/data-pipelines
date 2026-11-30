@@ -3,7 +3,8 @@
 Each feed in the pipeline is an ingest task: the ingest image, as its own pod in our
 namespace, landing the run's data interval (`--start`/`--end`) in the lake. The image and
 bucket names come from the platform's ConfigMap `aws` (account and region), so the account ID
-stays out of this repo; the ingest image's tag is pinned in k8s/values.yaml.
+stays out of this repo. The image is the one tagged with the commit these DAGs were loaded
+from (the images workflow tags every commit on main), unless INGEST_IMAGE_TAG pins another.
 
 Runs don't catch up from the pipeline's `start`: the first run is the latest complete interval.
 Earlier intervals are backfilled on purpose (`airflow backfill create`).
@@ -22,9 +23,19 @@ from kubernetes.client import models as k8s
 # git-sync checks out the whole repo; this file is in its dags/.
 PIPELINES_DIR = Path(__file__).resolve().parent.parent / "pipelines"
 
+
+def commit() -> str:
+    """The commit git-sync checked out: it keeps each one at .worktrees/<commit>/."""
+    parts = Path(__file__).resolve().parts
+    if ".worktrees" not in parts:
+        raise RuntimeError("not in a git-sync checkout; set INGEST_IMAGE_TAG")
+    return parts[parts.index(".worktrees") + 1]
+
+
 ACCOUNT = os.environ["AWS_ACCOUNT_ID"]
 REGION = os.environ["AWS_REGION"]
-INGEST_IMAGE = f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/data-pipelines-ingest:{os.environ['INGEST_IMAGE_TAG']}"
+INGEST_IMAGE_TAG = os.environ.get("INGEST_IMAGE_TAG") or commit()
+INGEST_IMAGE = f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/data-pipelines-ingest:{INGEST_IMAGE_TAG}"
 LAKE_BUCKET = f"data-pipelines-lake-{ACCOUNT}"
 
 # What every task pod gets besides its own arguments: the platform's account and region, and
@@ -55,6 +66,10 @@ def ingest_task(pipeline: str, feed: str) -> KubernetesPodOperator:
         ),
         get_logs=True,
         on_finish_action="delete_pod",
+        # Covers the minute after a merge when this commit's image isn't pushed yet, and
+        # brief API or S3 failures.
+        retries=2,
+        retry_delay=pendulum.duration(minutes=5),
     )
 
 

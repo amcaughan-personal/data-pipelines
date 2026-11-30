@@ -50,3 +50,20 @@ def _from(dag):
     from airflow.timetables.base import TimeRestriction
 
     return TimeRestriction(earliest=dag.start_date, latest=None, catchup=True)
+
+
+def test_ingest_image_is_the_checkout_commit(tmp_path, monkeypatch):
+    # Laid out as git-sync checks a commit out: .worktrees/<commit>/{dags,pipelines}.
+    import shutil
+
+    checkout = tmp_path / ".worktrees" / "0123abc"
+    shutil.copytree(DAGS_DIR, checkout / "dags")
+    shutil.copytree(DAGS_DIR.parent / "pipelines", checkout / "pipelines")
+    monkeypatch.delenv("INGEST_IMAGE_TAG", raising=False)
+
+    bag = DagBag(dag_folder=str(checkout / "dags"), include_examples=False)
+
+    assert bag.import_errors == {}
+    for dag in bag.dags.values():
+        for task in dag.tasks:
+            assert task.image.endswith("/data-pipelines-ingest:0123abc"), task.task_id

@@ -1,17 +1,15 @@
 name: images
 
-# Builds each image this repo runs and pushes it to its registry, tagged with the commit.
-# Pushing changes nothing that runs: a pipeline uses an image once its DAG names the tag.
+# Every commit on main gets each image, tagged with the commit: the DAGs run the image tagged
+# with the commit they were loaded from, so code, pipeline files and images always match. An
+# image is built when its inputs changed since the previous commit; otherwise the previous
+# commit's image is tagged again, which takes seconds.
 # Runs in the `images` environment, whose role (personal-infra) may only push to this repo's
 # registries; IMAGES_ROLE_ARN and REGISTRY are that environment's secrets.
 
 on:
   push:
     branches: [main]
-    paths:
-      - "ingest/**"
-      - "pipelines/**"
-      - ".github/workflows/images.yml"
   workflow_dispatch:
 
 permissions:
@@ -30,9 +28,14 @@ jobs:
       id-token: write # to sign in to AWS as the images role
     strategy:
       matrix:
-        image: [ingest]
+        include:
+          # inputs: what goes into the image (its Dockerfile's COPY sources)
+          - image: ingest
+            inputs: ingest pipelines .dockerignore
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # to compare with the previous commit
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
@@ -41,23 +44,38 @@ jobs:
           role-session-name: gha-images-${{ github.run_id }}-${{ github.run_attempt }}
           mask-aws-account-id: true
 
-      # Built from the repo root (so the pipeline files are baked in); tags are immutable, so
-      # a commit that's already pushed is skipped. No provenance attestation: each push is
-      # then one image manifest, so the registry's "keep the newest 2" counts builds.
-      - name: Build and push ${{ matrix.image }}
+      # Built from the repo root (so the pipeline files are baked in). No provenance
+      # attestation: each push is then one image manifest, so the registry's "keep the newest
+      # 2" counts builds.
+      - name: Build, or tag again, ${{ matrix.image }}
         env:
           REGISTRY: ${{ secrets.REGISTRY }}
           IMAGE: ${{ matrix.image }}
+          INPUTS: ${{ matrix.inputs }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           repository="data-pipelines-$IMAGE"
-          if [ "$(aws ecr batch-get-image --repository-name "$repository" --image-ids imageTag="$GITHUB_SHA" \
-                --query 'length(images)' --output text)" != "0" ]; then
+          has_tag() {
+            [ "$(aws ecr batch-get-image --repository-name "$repository" --image-ids imageTag="$1" \
+              --query 'length(images)' --output text)" != "0" ]
+          }
+          if has_tag "$GITHUB_SHA"; then
             echo "$repository:$GITHUB_SHA is already pushed."
+            exit 0
+          fi
+          # shellcheck disable=SC2086 # INPUTS is a list of paths
+          if [ -n "${BEFORE:-}" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- $INPUTS && has_tag "$BEFORE"; then
+            manifest="$(aws ecr batch-get-image --repository-name "$repository" \
+              --image-ids imageTag="$BEFORE" --query 'images[0].imageManifest' --output text)"
+            aws ecr put-image --repository-name "$repository" --image-tag "$GITHUB_SHA" \
+              --image-manifest "$manifest" > /dev/null
+            echo "Tagged $repository:$BEFORE as $GITHUB_SHA (inputs unchanged)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
           docker build --quiet --provenance=false --file "$IMAGE/Dockerfile" --tag "$REGISTRY/$repository:$GITHUB_SHA" .
           docker push --quiet "$REGISTRY/$repository:$GITHUB_SHA"
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/$repository:$GITHUB_SHA")"
-          echo "Pushed $repository:$GITHUB_SHA (${digest#*@})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Built and pushed $repository:$GITHUB_SHA (${digest#*@})" >> "$GITHUB_STEP_SUMMARY"
