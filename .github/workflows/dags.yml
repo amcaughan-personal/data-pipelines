@@ -1,0 +1,32 @@
+name: dags
+
+# Tests the DAGs (tests/test_dags.py) in the Airflow image the cluster runs, at the version in
+# k8s/values.yaml: every DAG imports, every run covers a whole interval, every task's
+# arguments render. Runs on every pull request, so it can be a required check.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the DAGs
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^  airflowVersion: "\(.*\)"/\1/p' k8s/values.yaml)"
+          echo "Airflow $version"
+          # Placeholders for what the platform and k8s/values.yaml set on the cluster.
+          docker run --rm -v "$PWD:/repo" -w /repo \
+            -e AWS_ACCOUNT_ID=000000000000 -e AWS_REGION=us-east-2 \
+            -e INGEST_IMAGE_TAG=test -e API_URL=https://api.example.test \
+            "apache/airflow:$version" \
+            bash -c 'pip install --quiet --no-cache-dir pytest && python -m pytest -q -p no:cacheprovider tests'
