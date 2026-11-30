@@ -54,7 +54,7 @@ infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue d
 - [x] `pipelines/payments.yaml`: the API spec and schedule (models come with `dbt/`)
 - [x] `ingest/`: pull a window from the API and write it to S3, one file per hour (tested locally against the API); image built locally
 - [ ] `dbt/`: bronze, silver and gold models for payments (run locally against Athena)
-- [ ] `dags/`: generate a DAG per pipeline; ingest, then dbt, as KubernetesPodOperator tasks
+- [x] `dags/`: generate a DAG per pipeline; ingest as a KubernetesPodOperator task per feed (dbt next)
 
 ### On the cluster
 - [ ] eks-platform: Airflow on Argo CD (KubernetesExecutor, git-sync from `dags/`, Postgres, task logs to S3), built on kind first
