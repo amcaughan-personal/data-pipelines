@@ -1,0 +1,19 @@
+name: kubernetes-check
+
+# Renders k8s/ (our Airflow and Postgres chart) and validates every resource with kubeconform,
+# custom resources included. Runs on every pull request, so it can be a required check.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kubernetes:
+    uses: amcaughan-personal/shared-workflows/.github/workflows/kubernetes-check.yml@e60f0bab18d30bc30d5d01451c4964453f3dae20 # v2.5.0
+    with:
+      manifests_dir: k8s
+      kubernetes_version: 1.37.0

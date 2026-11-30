@@ -2,7 +2,8 @@
 # that resource, with a "#checkov:skip=CHECK:reason" comment.
 
 # k8s/ is a Helm chart wrapping the official Airflow chart: Checkov's Helm renderer would scan
-# that chart's own templates, which aren't ours to change.
+# that chart's own templates, which aren't ours to change. The rendered chart is validated by
+# kubeconform instead (the kubernetes-check workflow).
 skip-framework:
   - helm
   - kustomize
