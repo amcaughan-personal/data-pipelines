@@ -67,8 +67,8 @@ spec:
                       "api-secret-key": secrets.token_urlsafe(32),
                       "jwt-secret": secrets.token_urlsafe(32),
                   }
-                  secret = client.V1Secret(metadata=client.V1ObjectMeta(name="airflow-keys"), string_data=keys)
-                  api.create_namespaced_secret(namespace, secret)
+                  manifest = client.V1Secret(metadata=client.V1ObjectMeta(name="airflow-keys"), string_data=keys)
+                  api.create_namespaced_secret(namespace, manifest)
                   print("created airflow-keys")
           resources:
             requests:
