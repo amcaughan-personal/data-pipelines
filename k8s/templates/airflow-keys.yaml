@@ -1,0 +1,78 @@
+# Airflow's own secrets (the Fernet key for stored connections, and the API's signing keys),
+# made once as the Secret airflow-keys. Kept out of git, and out of the Airflow chart: it would
+# generate new ones on every render, logging everyone out and restarting Airflow.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: airflow-keys
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-keys
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [airflow-keys]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-keys
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: airflow-keys
+subjects:
+  - kind: ServiceAccount
+    name: airflow-keys
+---
+# Runs once; does nothing if the Secret already exists. Uses Airflow's own image, which has
+# what it needs (Fernet keys from `cryptography`, the Kubernetes client).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: airflow-keys
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      serviceAccountName: airflow-keys
+      restartPolicy: OnFailure
+      containers:
+        - name: make-keys
+          image: apache/airflow:{{ .Values.airflow.airflowVersion }}
+          command: [python, -c]
+          args:
+            - |
+              import secrets
+              from cryptography.fernet import Fernet
+              from kubernetes import client, config
+
+              config.load_incluster_config()
+              api = client.CoreV1Api()
+              namespace = open("/var/run/secrets/kubernetes.io/serviceaccount/namespace").read()
+              try:
+                  api.read_namespaced_secret("airflow-keys", namespace)
+                  print("airflow-keys already exists")
+              except client.ApiException as error:
+                  if error.status != 404:
+                      raise
+                  keys = {
+                      "fernet-key": Fernet.generate_key().decode(),
+                      "api-secret-key": secrets.token_urlsafe(32),
+                      "jwt-secret": secrets.token_urlsafe(32),
+                  }
+                  secret = client.V1Secret(metadata=client.V1ObjectMeta(name="airflow-keys"), string_data=keys)
+                  api.create_namespaced_secret(namespace, secret)
+                  print("created airflow-keys")
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi

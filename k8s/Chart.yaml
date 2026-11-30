@@ -1,0 +1,10 @@
+# Everything data-pipelines runs on the cluster, in its namespace (eks-platform's Argo CD
+# deploys this folder): its own Airflow, and the Postgres database Airflow keeps its state in.
+apiVersion: v2
+name: data-pipelines
+version: 0.1.0
+dependencies:
+  # The official Airflow chart; its values are under `airflow:` in values.yaml.
+  - name: airflow
+    version: 1.22.0
+    repository: https://airflow.apache.org

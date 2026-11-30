@@ -1,0 +1,16 @@
+# Airflow's metadata database: one Postgres instance, from the platform's CloudNativePG
+# operator. Its credentials and connection URI are in the Secret airflow-db-app.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: airflow-db
+spec:
+  instances: 1
+  storage:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
