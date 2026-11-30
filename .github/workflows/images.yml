@@ -42,7 +42,8 @@ jobs:
           mask-aws-account-id: true
 
       # Built from the repo root (so the pipeline files are baked in); tags are immutable, so
-      # a commit that's already pushed is skipped.
+      # a commit that's already pushed is skipped. No provenance attestation: each push is
+      # then one image manifest, so the registry's "keep the newest 2" counts builds.
       - name: Build and push ${{ matrix.image }}
         env:
           REGISTRY: ${{ secrets.REGISTRY }}
@@ -56,7 +57,7 @@ jobs:
             exit 0
           fi
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-          docker build --quiet --file "$IMAGE/Dockerfile" --tag "$REGISTRY/$repository:$GITHUB_SHA" .
+          docker build --quiet --provenance=false --file "$IMAGE/Dockerfile" --tag "$REGISTRY/$repository:$GITHUB_SHA" .
           docker push --quiet "$REGISTRY/$repository:$GITHUB_SHA"
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/$repository:$GITHUB_SHA")"
           echo "Pushed $repository:$GITHUB_SHA (${digest#*@})" >> "$GITHUB_STEP_SUMMARY"
