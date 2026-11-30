@@ -36,10 +36,10 @@ ingest/        one container image: an API spec in, raw JSON lines in S3 out
 dbt/           one dbt project, models/<pipeline>/
 k8s/           what Argo CD deploys into this repo's namespace
 infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue database,
-               Athena workgroup, ECR repository, pod role). live/<stack>/main.tf wires them
-               together; a stack that reads another's outputs lists those dependencies in
-               dependencies.hcl. One environment, like the cluster. Pod roles are named
-               data-pipelines-pod-*
+               Athena workgroup, ECR repository, raw table, pod role). live/<group>/<unit>/:
+               one terragrunt.hcl per instance of a module, plus dependencies.hcl when it
+               reads other units' outputs. Plan a group with `terragrunt run --all plan` from
+               its folder. One environment, like the cluster. Pod roles: data-pipelines-pod-*
 ```
 
 ## To do
