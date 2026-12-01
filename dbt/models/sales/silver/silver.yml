@@ -1,0 +1,39 @@
+models:
+  - name: silver_transactions
+    description: One row per transaction, merged in incrementally by day.
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: event_at
+        data_tests: [not_null]
+      - name: store_id
+        description: Every transaction's store is in the stores list.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('silver_stores'), field: store_id}
+      - name: card_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [debit, credit, prepaid]}
+  - name: silver_refunds
+    description: >
+      One row per refund, merged in incrementally by day. Independent of individual
+      transactions: refunds join them on store and time.
+    columns:
+      - name: refund_id
+        data_tests: [unique, not_null]
+      - name: event_at
+        data_tests: [not_null]
+      - name: store_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('silver_stores'), field: store_id}
+      - name: reason
+        data_tests:
+          - accepted_values:
+              arguments: {values: [customer_request, damaged_or_spoiled, duplicate_charge, fraud]}
+  - name: silver_stores
+    description: The stores as of the latest snapshot; one row per store.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]

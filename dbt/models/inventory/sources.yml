@@ -1,0 +1,18 @@
+sources:
+  - name: inventory
+    description: >
+      The inventory pipeline's raw tables (pipelines/inventory.yaml): rows exactly as the
+      data-simulator API returned them, timestamps as ISO 8601 strings.
+    database: awsdatacatalog
+    schema: data_pipelines_raw
+    tables:
+      - name: inventory_stock
+        description: The daily stock count, partitioned by dt and hour (it lands in hour=00). The last 14 days.
+        config:
+          loaded_at_field: from_iso8601_timestamp("timestamp")
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
+      # The same files, back to the pipeline's start. Read only with --vars '{backfill: true}'.
+      - name: inventory_stock_history
+        description: All of the raw stock counts, for backfills.

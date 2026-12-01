@@ -1,0 +1,164 @@
+# Sales: card payments and refunds at the tills, and the stores themselves.
+#
+# One of the grocery chain's pipelines, pulled from the data-simulator API. The chain has 20
+# stores (12 supermarkets, 8 express), and every feed carries store_id, so the pipelines join
+# up (dbt/cross_pipeline.yaml).
+#
+# Everything about the pipeline is here: each feed's kind and schedule, its request, and the
+# columns it must come back with. The DAGs, the ingest image and the raw Glue tables
+# (infra/terragrunt/live/raw-tables) read it.
+
+description: "The grocery chain's card payments, refunds and stores."
+# The first interval to pull; the _history raw tables start on its day.
+start: "2026-12-01T00:00:00Z"
+
+feeds:
+  # One hour of card payments per run.
+  transactions:
+    kind: window
+    schedule: "@hourly"
+    endpoint: /v1/streams/window
+    # The columns and types the API must return (its response's `types`). Ingest checks every
+    # response against them before writing anything; the raw tables' columns come from here too.
+    columns:
+      timestamp: timestamp
+      store_id: string
+      store_format: string
+      transaction_id: integer
+      department: string
+      card_type: string
+      status: string
+      channel: string
+      amount: number
+      anomaly: string
+    # The API's stream spec: what the rows look like and how many there are.
+    spec:
+      name: transactions
+      description: Card payments at the chain's tills.
+      seed: 20261211
+      start: '2026-01-01T00:00:00Z'
+      profile_column: store_format
+      id_column: store_id
+      rows:
+        rate: 600
+        per: 1h
+        from: {supermarket: 0.75, express: 0.25}
+      common_columns:
+        transaction_id:
+          sequence: {start: 1}
+        department:
+          categorical: {produce: 0.22, bakery: 0.1, dairy: 0.18, frozen: 0.14, pantry: 0.26, household: 0.1}
+        card_type:
+          categorical: {debit: 0.55, credit: 0.4, prepaid: 0.05}
+        status:
+          categorical: {approved: 0.97, declined: 0.03}
+      profiles:
+        supermarket:
+          count: 12
+          columns:
+            channel:
+              categorical: {in_store: 0.85, click_and_collect: 0.15}
+            amount:
+              lognormal: {median: 42, sigma: 0.7}
+              round: 2
+              min: 0.5
+              seasonality: [{period: 1d, amplitude: 12.6, peak: 17h}]
+              anomalies: [{name: card_testing, multiply: 0.02, chance: 0.003}]
+        express:
+          count: 8
+          columns:
+            channel: {constant: in_store}
+            amount:
+              lognormal: {median: 14, sigma: 0.7}
+              round: 2
+              min: 0.5
+              seasonality: [{period: 1d, amplitude: 4.2, peak: 17h}]
+              anomalies: [{name: card_testing, multiply: 0.02, chance: 0.003}]
+
+  # One hour of refunds per run. Independent of individual payments.
+  refunds:
+    kind: window
+    schedule: "@hourly"
+    endpoint: /v1/streams/window
+    columns:
+      timestamp: timestamp
+      store_id: string
+      store_format: string
+      refund_id: integer
+      department: string
+      reason: string
+      amount: number
+      anomaly: string
+    spec:
+      name: refunds
+      description: Refunds at the chain's stores.
+      seed: 20261212
+      start: '2026-01-01T00:00:00Z'
+      profile_column: store_format
+      id_column: store_id
+      rows:
+        rate: 12
+        per: 1h
+        from: {supermarket: 0.8, express: 0.2}
+      common_columns:
+        refund_id:
+          sequence: {start: 1}
+        department:
+          categorical: {produce: 0.22, bakery: 0.1, dairy: 0.18, frozen: 0.14, pantry: 0.26, household: 0.1}
+        reason:
+          categorical: {customer_request: 0.55, damaged_or_spoiled: 0.25, duplicate_charge: 0.12, fraud: 0.08}
+      profiles:
+        supermarket:
+          count: 12
+          columns:
+            amount:
+              lognormal: {median: 25, sigma: 0.8}
+              round: 2
+              min: 0.5
+              anomalies: [{name: refund_burst, multiply: 10, chance: 0.01}]
+        express:
+          count: 8
+          columns:
+            amount:
+              lognormal: {median: 9, sigma: 0.8}
+              round: 2
+              min: 0.5
+              anomalies: [{name: refund_burst, multiply: 10, chance: 0.01}]
+
+  # The list of stores, once a day: a dimension, read as of its latest snapshot.
+  stores:
+    kind: snapshot
+    schedule: "@daily"
+    endpoint: /v1/datasets
+    columns:
+      {store_id: string, store_format: string, city: string, floor_area_m2: integer, opened_year: integer}
+    spec:
+      name: stores
+      description: 'The chain''s stores: one row each.'
+      seed: 20261213
+      profile_column: store_format
+      id_column: store_id
+      rows: {one_each: true}
+      profiles:
+        supermarket:
+          count: 12
+          columns:
+            city:
+              categorical: {Columbus: 0.35, Cleveland: 0.25, Cincinnati: 0.25, Dayton: 0.15}
+            floor_area_m2:
+              normal: {mean: 3200, stddev: 500}
+              round: 0
+            opened_year:
+              uniform: {low: 1998, high: 2022}
+              round: 0
+        express:
+          count: 8
+          columns:
+            city:
+              categorical: {Columbus: 0.35, Cleveland: 0.25, Cincinnati: 0.25, Dayton: 0.15}
+            floor_area_m2:
+              normal: {mean: 450, stddev: 90}
+              round: 0
+            opened_year:
+              uniform: {low: 2010, high: 2025}
+              round: 0

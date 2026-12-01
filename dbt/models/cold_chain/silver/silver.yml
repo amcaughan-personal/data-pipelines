@@ -1,0 +1,17 @@
+models:
+  - name: silver_readings
+    description: One row per reading, with its out-of-range and critical flags; merged in incrementally by day.
+    columns:
+      - name: reading_id
+        data_tests: [unique, not_null]
+      - name: event_at
+        data_tests: [not_null]
+      - name: sensor_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [freezer, chiller]}
+      - name: store_id
+        description: Every sensor is in one of the chain's stores.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('silver_stores'), field: store_id}

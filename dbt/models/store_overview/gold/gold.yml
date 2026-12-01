@@ -1,0 +1,8 @@
+models:
+  - name: gold_stock_at_risk
+    description: Per complete day, store and refrigerated storage class, the stock's value and whether it was at risk.
+  - name: gold_store_scorecard
+    description: Each store over the last 7 complete days, across sales, cold chain and inventory.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]

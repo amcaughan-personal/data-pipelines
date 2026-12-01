@@ -1,0 +1,5 @@
+models:
+  - name: gold_hourly_temperatures
+    description: Per store, sensor type and hour, the temperatures and out-of-range or critical readings.
+  - name: gold_sensor_daily
+    description: Per sensor and complete day, completeness, excursions and the API's labels behind them.

@@ -1,0 +1,110 @@
+# Inventory: units on hand per product line in each store, counted daily.
+#
+# One of the grocery chain's pipelines, pulled from the data-simulator API. The chain has 20
+# stores (12 supermarkets, 8 express), and every feed carries store_id, so the pipelines join
+# up (dbt/cross_pipeline.yaml).
+#
+# Everything about the pipeline is here: each feed's kind and schedule, its request, and the
+# columns it must come back with. The DAGs, the ingest image and the raw Glue tables
+# (infra/terragrunt/live/raw-tables) read it.
+
+description: "Stock on hand in the grocery chain's stores."
+# The first interval to pull; the _history raw tables start on its day.
+start: "2026-12-01T00:00:00Z"
+
+feeds:
+  # A day's stock count per run (the count is taken at midnight UTC).
+  stock:
+    kind: window
+    schedule: "@daily"
+    endpoint: /v1/streams/window
+    columns:
+      timestamp: timestamp
+      product_line_id: string
+      department: string
+      store_id: string
+      storage_class: string
+      unit_value: number
+      units_on_hand: integer
+    # Sensors and product lines are spread over the stores (&stores, the chain's 20).
+    spec:
+      name: stock
+      description: Units on hand per product line in each store, counted daily.
+      seed: 20261215
+      start: '2026-01-01T00:00:00Z'
+      profile_column: department
+      id_column: product_line_id
+      rows: {every: 1d, one_each: true}
+      profiles:
+        frozen:
+          count: 60
+          columns:
+            store_id:
+              categorical: &stores
+                - supermarket_0001
+                - supermarket_0002
+                - supermarket_0003
+                - supermarket_0004
+                - supermarket_0005
+                - supermarket_0006
+                - supermarket_0007
+                - supermarket_0008
+                - supermarket_0009
+                - supermarket_0010
+                - supermarket_0011
+                - supermarket_0012
+                - express_0001
+                - express_0002
+                - express_0003
+                - express_0004
+                - express_0005
+                - express_0006
+                - express_0007
+                - express_0008
+              per: product_line_id
+            storage_class: {constant: frozen}
+            unit_value:
+              lognormal: {median: 7, sigma: 0.5}
+              per: product_line_id
+              round: 2
+            units_on_hand:
+              poisson: {mean: 80}
+        dairy:
+          count: 60
+          columns:
+            store_id:
+              categorical: *stores
+              per: product_line_id
+            storage_class: {constant: chilled}
+            unit_value:
+              lognormal: {median: 3, sigma: 0.5}
+              per: product_line_id
+              round: 2
+            units_on_hand:
+              poisson: {mean: 150}
+        produce:
+          count: 80
+          columns:
+            store_id:
+              categorical: *stores
+              per: product_line_id
+            storage_class: {constant: chilled}
+            unit_value:
+              lognormal: {median: 2, sigma: 0.5}
+              per: product_line_id
+              round: 2
+            units_on_hand:
+              poisson: {mean: 200}
+        pantry:
+          count: 100
+          columns:
+            store_id:
+              categorical: *stores
+              per: product_line_id
+            storage_class: {constant: ambient}
+            unit_value:
+              lognormal: {median: 4, sigma: 0.5}
+              per: product_line_id
+              round: 2
+            units_on_hand:
+              poisson: {mean: 250}

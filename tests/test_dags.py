@@ -15,8 +15,11 @@ DAGS_DIR = Path(__file__).resolve().parent.parent / "dags"
 PIPELINE_FILES = {
     path.stem: yaml.safe_load(path.read_text()) for path in (DAGS_DIR.parent / "pipelines").glob("*.yaml")
 }
+CROSS_PIPELINE = yaml.safe_load((DAGS_DIR.parent / "dbt" / "cross_pipeline.yaml").read_text())
 # (pipeline, feed) for every feed in the pipeline files.
-FEEDS = sorted((pipeline, feed) for pipeline, definition in PIPELINE_FILES.items() for feed in definition["feeds"])
+FEEDS = sorted(
+    (pipeline, feed) for pipeline, definition in PIPELINE_FILES.items() for feed in definition["feeds"]
+)
 
 
 @pytest.fixture(scope="module")
@@ -28,8 +31,12 @@ def test_dags_import(dagbag):
     assert dagbag.import_errors == {}
 
 
-def test_a_dag_per_feed_and_a_dbt_dag_per_pipeline(dagbag):
-    expected = [f"{pipeline}_{feed}" for pipeline, feed in FEEDS] + [f"{p}_dbt" for p in PIPELINE_FILES]
+def test_a_dag_per_feed_and_a_dbt_dag_per_pipeline_and_group(dagbag):
+    expected = (
+        [f"{pipeline}_{feed}" for pipeline, feed in FEEDS]
+        + [f"{p}_dbt" for p in PIPELINE_FILES]
+        + [f"{group}_dbt" for group in CROSS_PIPELINE]
+    )
     assert sorted(dagbag.dag_ids) == sorted(expected)
 
 
@@ -39,7 +46,9 @@ def test_ingest_updates_its_feed_s_asset(dagbag, pipeline, feed):
     assert [outlet.name for outlet in task.outlets] == [f"{pipeline}_{feed}"]
 
 
-@pytest.mark.parametrize("pipeline", sorted(PIPELINE_FILES))
+@pytest.mark.parametrize(
+    "pipeline", sorted(p for p, definition in PIPELINE_FILES.items() if "dbt" not in definition)
+)
 def test_dbt_runs_when_every_window_feed_has_new_data(dagbag, pipeline):
     dag = dagbag.dags[f"{pipeline}_dbt"]
     feeds = PIPELINE_FILES[pipeline]["feeds"]
@@ -92,8 +101,10 @@ def test_images_are_the_checkout_commit_s(tmp_path, monkeypatch):
     assert bag.import_errors == {}
     for dag in bag.dags.values():
         for task in dag.tasks:
-            assert task.image.rsplit("/", 1)[1] in ("data-pipelines-ingest:0123abc", "data-pipelines-dbt:0123abc")
-
+            assert task.image.rsplit("/", 1)[1] in (
+                "data-pipelines-ingest:0123abc",
+                "data-pipelines-dbt:0123abc",
+            )
 
 
 FIXTURE_PIPELINES = {
