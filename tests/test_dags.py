@@ -177,3 +177,60 @@ def test_a_cross_pipeline_group_runs_when_all_its_pipelines_have_rebuilt(fixture
     assert sorted(a.name for a in condition.objects) == ["fast_models", "slow_models"]
     (task,) = dag.tasks
     assert task.arguments == ["build", "--select", "path:models/together", "tag:together"]
+
+
+class _FakeTi:
+    task_id = "ingest"
+
+    def __init__(self, result):
+        self.result = result
+
+    def xcom_pull(self, task_ids):
+        return self.result
+
+
+def _callback_context(result):
+    return {
+        "ti": _FakeTi(result),
+        "data_interval_start": pendulum.datetime(2026, 12, 1, 10, tz="UTC"),
+        "data_interval_end": pendulum.datetime(2026, 12, 1, 11, tz="UTC"),
+    }
+
+
+@pytest.mark.parametrize("pipeline, feed", FEEDS)
+def test_ingest_reports_its_result_as_metrics(dagbag, pipeline, feed):
+    (task,) = dagbag.dags[f"{pipeline}_{feed}"].tasks
+    assert task.do_xcom_push
+    assert task.on_success_callback
+
+
+def test_the_metrics_callback_sends_rows_interval_end_and_length(dagbag, monkeypatch):
+    import socket
+
+    (task,) = dagbag.dags["sales_transactions"].tasks
+    (callback,) = (
+        task.on_success_callback if isinstance(task.on_success_callback, list) else [task.on_success_callback]
+    )
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+        server.bind(("127.0.0.1", 0))
+        server.settimeout(2)
+        monkeypatch.setenv("STATSD_HOST", "127.0.0.1")
+        monkeypatch.setenv("STATSD_PORT", str(server.getsockname()[1]))
+        callback(_callback_context({"rows": 588, "files": 1}))
+        received = [server.recv(1024).decode() for _ in range(3)]
+    tags = "#pipeline:sales,feed:transactions"
+    end = int(pendulum.datetime(2026, 12, 1, 11, tz="UTC").timestamp())
+    assert received == [
+        f"ingest_rows_landed:588|c|{tags}",
+        f"ingest_last_interval_end_seconds:{end}|g|{tags}",
+        f"ingest_interval_seconds:3600|g|{tags}",
+    ]
+
+
+def test_the_metrics_callback_sends_nothing_without_a_result(dagbag, monkeypatch):
+    (task,) = dagbag.dags["sales_transactions"].tasks
+    (callback,) = (
+        task.on_success_callback if isinstance(task.on_success_callback, list) else [task.on_success_callback]
+    )
+    monkeypatch.setenv("STATSD_HOST", "127.0.0.1")
+    callback(_callback_context(None))  # no error, nothing sent

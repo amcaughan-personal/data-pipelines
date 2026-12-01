@@ -26,6 +26,7 @@ the pipeline's `start` has no tasks.
 """
 
 import os
+import socket
 from pathlib import Path
 
 import pendulum
@@ -83,6 +84,43 @@ def all_of(assets: list[Asset]) -> AssetAll:
 
 def dbt_task(models: str, selection: list[str], outlets: list[Asset]):
     return task_pod("dbt_build", f"dbt-{models}", "dbt", ["build", *selection], memory="1Gi", outlets=outlets)
+
+
+def ingest_metrics(pipeline: str, feed: str):
+    """A success callback sending what an ingest run landed (its result: rows, files) to the
+    StatsD exporter, which Prometheus scrapes, labelled with the pipeline and feed:
+
+    - `ingest_rows_landed` (counter): rows written;
+    - `ingest_last_interval_end_seconds` (gauge): the end of the latest interval landed, as a
+      Unix time, so the data's age is `time() - ingest_last_interval_end_seconds`;
+    - `ingest_interval_seconds` (gauge): how long the feed's intervals are, so one alert can say
+      "more than two intervals behind" for every feed, whatever its schedule.
+
+    It runs in Airflow's worker, not the task's pod: a pod that only lives seconds may send
+    before the cluster's network policies know its address, and its metrics get dropped. A
+    metric that can't be sent is logged, never an error: the data has landed either way.
+    """
+
+    def send(context) -> None:
+        host = os.environ.get("STATSD_HOST")
+        result = context["ti"].xcom_pull(task_ids=context["ti"].task_id) or {}
+        if not host or "rows" not in result:
+            return
+        start, end = context["data_interval_start"], context["data_interval_end"]
+        tags = f"#pipeline:{pipeline},feed:{feed}"
+        lines = [
+            f"ingest_rows_landed:{result['rows']}|c|{tags}",
+            f"ingest_last_interval_end_seconds:{int(end.timestamp())}|g|{tags}",
+            f"ingest_interval_seconds:{int((end - start).total_seconds())}|g|{tags}",
+        ]
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                for line in lines:
+                    sock.sendto(line.encode(), (host, int(os.environ.get("STATSD_PORT", "9125"))))
+        except OSError as error:
+            context["ti"].log.warning("couldn't send ingest metrics to %s: %s", host, error)
+
+    return send
 
 
 def task_pod(task_id: str, pod_name: str, image_name: str, arguments: list[str], memory: str, **kwargs):
@@ -147,12 +185,11 @@ for path in sorted(PIPELINES_DIR.glob("*.yaml")):
                     "{{ data_interval_end.isoformat() }}",
                 ],
                 memory="512Mi",
-                env_vars={
-                    "API_URL": os.environ["API_URL"],
-                    "LAKE_BUCKET": LAKE_BUCKET,
-                    "STATSD_HOST": os.environ.get("STATSD_HOST", ""),
-                },
+                env_vars={"API_URL": os.environ["API_URL"], "LAKE_BUCKET": LAKE_BUCKET},
                 outlets=[feed_asset(pipeline, feed)],
+                # Ingest's result (rows, files), sent on as metrics.
+                do_xcom_push=True,
+                on_success_callback=ingest_metrics(pipeline, feed),
             )
 
     feeds = definition["feeds"]
