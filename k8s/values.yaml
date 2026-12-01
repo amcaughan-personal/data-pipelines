@@ -6,13 +6,18 @@ airflow:
   defaultAirflowTag: "3.2.2"
   executor: KubernetesExecutor
 
-  # Postgres is airflow-db (CloudNativePG); no Redis, statsd or PgBouncer.
+  # Postgres is airflow-db (CloudNativePG); no Redis or PgBouncer.
   postgresql:
     enabled: false
   redis:
     enabled: false
+  # Airflow's metrics (and ingest's, see ingest/src/ingest/metrics.py) go to a StatsD
+  # exporter, which the platform's Prometheus scrapes (templates/monitoring.yaml).
   statsd:
-    enabled: false
+    enabled: true
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 64Mi}
   pgbouncer:
     enabled: false
   enableBuiltInSecretEnvVars:
@@ -42,6 +47,9 @@ airflow:
       value: aws://
     - name: API_URL
       value: https://d1dfbd1pkurhz5.cloudfront.net
+    # Where ingest tasks send what they landed: the StatsD exporter above.
+    - name: STATSD_HOST
+      value: data-pipelines-statsd
 
   fernetKeySecretName: airflow-keys
   apiSecretKeySecretName: airflow-keys

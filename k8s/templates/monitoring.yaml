@@ -1,0 +1,60 @@
+# Our monitoring, picked up by the platform's Prometheus and Grafana (eks-platform's
+# docs/monitoring.md): what to scrape, when to alert, and the pipelines dashboard.
+#
+# Metrics come from the StatsD exporter: Airflow's own (runs, tasks, the scheduler's heartbeat)
+# and ingest's (rows landed, and the latest interval landed per feed; ingest/src/ingest/metrics.py).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: airflow-statsd
+spec:
+  selector:
+    matchLabels:
+      component: statsd
+      release: {{ .Release.Name }}
+  endpoints:
+    - port: statsd-scrape
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pipelines
+spec:
+  groups:
+    - name: pipelines
+      rules:
+        - alert: PipelineRunFailed
+          # A run fails once its task has used up its retries.
+          expr: increase(airflow_dagrun_failed_count[15m]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: {{`"{{ $labels.dag_id }} failed a run"`}}
+            description: "scripts/status.sh shows the failed task's pod and the end of its log."
+        - alert: FeedBehind
+          # Two intervals missed, plus 15 minutes for a slow run, whatever the feed's schedule.
+          expr: time() - ingest_last_interval_end_seconds > 2 * ingest_interval_seconds + 900
+          labels:
+            severity: warning
+          annotations:
+            summary: {{`"{{ $labels.pipeline }}.{{ $labels.feed }} hasn't landed its last two intervals"`}}
+            description: "Its DAG may be paused, failing, or stuck; scripts/status.sh shows which."
+        - alert: AirflowSchedulerDown
+          expr: absent(airflow_scheduler_heartbeat) or rate(airflow_scheduler_heartbeat[5m]) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Airflow's scheduler has stopped: nothing will run"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-pipelines
+  labels:
+    # Grafana's sidecar loads ConfigMaps with this label, from every namespace.
+    grafana_dashboard: "1"
+data:
+  pipelines.json: |-
+{{ .Files.Get "dashboards/pipelines.json" | indent 4 }}
