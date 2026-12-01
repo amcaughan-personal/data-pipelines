@@ -1,6 +1,6 @@
 """Land one Airflow run's worth (its data interval) of one feed:
 
-    python -m ingest --pipeline payments --feed transactions \\
+    python -m ingest --pipeline sales --feed transactions \\
         --start 2026-11-29T10:00:00Z --end 2026-11-29T11:00:00Z
 
 A window feed lands the interval's rows, a snapshot feed the whole dataset as the interval's day.
@@ -9,6 +9,7 @@ Configuration (environment variables):
 - `API_URL`: the data-simulator API's base URL
 - `LAKE_BUCKET`: the lake bucket
 - `PIPELINES_DIR`: where the pipeline files are (default: `pipelines`)
+- `STATSD_HOST` (optional): where to send what the run landed (see metrics.py)
 """
 
 import argparse
@@ -17,6 +18,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ingest import metrics
 from ingest.api import ApiClient
 from ingest.land import land_snapshot, land_window
 from ingest.pipelines import load_feed
@@ -41,6 +43,7 @@ def main() -> None:
     else:
         keys = land_window(api, store, feed, args.start, args.end, now)
     logging.getLogger("ingest").info("wrote %d files, first %s", len(keys), keys[0])
+    metrics.send(feed.pipeline, feed.name, store.rows_written, args.start, args.end)
 
 
 if __name__ == "__main__":
