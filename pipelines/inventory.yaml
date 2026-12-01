@@ -10,7 +10,7 @@
 
 description: "Stock on hand in the grocery chain's stores."
 # The first interval to pull; the _history raw tables start on its day.
-start: "2026-12-01T00:00:00Z"
+start: "2026-11-24T00:00:00Z"
 
 feeds:
   # A day's stock count per run (the count is taken at midnight UTC).
