@@ -41,6 +41,12 @@ inputs = {
       ]
       resources = ["arn:aws:athena:us-east-2:${get_aws_account_id()}:workgroup/${dependency.workgroup.outputs.name}"]
     },
+    # dbt-athena reads the data catalog's metadata (which catalog, which tables) before queries.
+    {
+      sid       = "ReadDataCatalog"
+      actions   = ["athena:GetDataCatalog", "athena:ListTableMetadata"]
+      resources = ["arn:aws:athena:us-east-2:${get_aws_account_id()}:datacatalog/AwsDataCatalog"]
+    },
     # dbt lists the catalog's databases and reads table definitions while it plans a run.
     {
       sid = "ReadCatalog"

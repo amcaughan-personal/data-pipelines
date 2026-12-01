@@ -27,6 +27,6 @@ jobs:
           # Placeholders for what the platform and k8s/values.yaml set on the cluster.
           docker run --rm -v "$PWD:/repo" -w /repo \
             -e AWS_ACCOUNT_ID=000000000000 -e AWS_REGION=us-east-2 \
-            -e INGEST_IMAGE_TAG=test -e API_URL=https://api.example.test \
+            -e IMAGE_TAG=test -e API_URL=https://api.example.test \
             "apache/airflow:$version" \
             bash -c 'pip install --quiet --no-cache-dir pytest && python -m pytest -q -p no:cacheprovider tests'

@@ -24,8 +24,8 @@ airflow:
       secretKey: uri
 
   # What the DAGs need to build their tasks (dags/pipelines.py): the platform's account and
-  # region, and the data-simulator API. The ingest image is the one tagged with the DAGs'
-  # commit; set INGEST_IMAGE_TAG here only to pin another (e.g. to roll back).
+  # region, and the data-simulator API. The images are the ones tagged with the DAGs' commit;
+  # set IMAGE_TAG here only to pin another (e.g. to roll back).
   # On the local kind cluster (no Pod Identity) the Secret aws-credentials stands in for the
   # role; it doesn't exist on EKS.
   extraEnvFrom: |
