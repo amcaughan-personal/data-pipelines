@@ -90,19 +90,21 @@ airflow:
 
   # Every Airflow component runs as `airflow`, the service account the platform links to our
   # role data-pipelines-pod-airflow (task logs in S3).
+  # Memory requests are what each component used on EKS (kubectl top), so Karpenter packs
+  # nodes by what pods really use: under-requesting got a worker evicted for memory.
   apiServer:
     serviceAccount:
       create: false
       name: airflow
     resources:
-      requests: {cpu: 100m, memory: 768Mi}
-      limits: {memory: 1Gi}
+      requests: {cpu: 100m, memory: 384Mi}
+      limits: {memory: 768Mi}
   scheduler:
     serviceAccount:
       create: false
       name: airflow
     resources:
-      requests: {cpu: 100m, memory: 512Mi}
+      requests: {cpu: 100m, memory: 640Mi}
       limits: {memory: 1Gi}
   dagProcessor:
     serviceAccount:
@@ -118,12 +120,12 @@ airflow:
     persistence:
       enabled: false
     resources:
-      requests: {cpu: 50m, memory: 256Mi}
+      requests: {cpu: 50m, memory: 384Mi}
       limits: {memory: 512Mi}
   workers:
     serviceAccount:
       create: false
       name: airflow
     resources:
-      requests: {cpu: 100m, memory: 384Mi}
+      requests: {cpu: 100m, memory: 512Mi}
       limits: {memory: 768Mi}
