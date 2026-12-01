@@ -3,7 +3,8 @@
 #
 #   scripts/status.sh
 #
-# - every DAG: paused or not, and its latest run (state, data interval, how many runs);
+# - every DAG: paused or not, and its latest run (state, how it was started, its data interval
+#   or when it ran, how many runs);
 # - every task pod that failed (they're kept until deleted), with the end of its log.
 #
 # Airflow's UI shows the same and more: kubectl -n data-pipelines port-forward
@@ -24,11 +25,12 @@ with create_session() as s:
         if latest is None:
             print(line, "no runs")
             continue
+        # Ingest runs cover an interval; dbt runs (asset-triggered or manual) don't.
         interval = (
             f"{latest.data_interval_start:%m-%d %H:%M} to {latest.data_interval_end:%m-%d %H:%M}"
-            if latest.data_interval_start else "(asset-triggered)"
+            if latest.data_interval_start else f"{latest.run_after:%m-%d %H:%M}"
         )
-        print(line, f"{latest.state:8} {interval:24} {runs.count()} runs")
+        print(line, f"{latest.state:8} {latest.run_type:16} {interval:24} {runs.count()} runs")
 PY
 
 failed="$(kubectl -n "$ns" get pods --field-selector=status.phase=Failed -o name)"
