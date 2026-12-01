@@ -1,7 +1,6 @@
-# A Glue table over hourly gzipped JSON-lines files at <location>dt=yyyy-MM-dd/hour=HH/, as
-# the API returned them. Partition projection computes the partitions from that layout (no
-# crawlers, nothing to repair when new hours land), from var.first_day (a date, or e.g.
-# NOW-14DAYS) up to now.
+# A Glue table over gzipped JSON-lines files as the API returned them, under var.location in
+# one folder level per partition (e.g. dt=2026-11-29/hour=07/). Partition projection computes
+# the partitions from var.partitions (no crawlers, nothing to repair when new files land).
 
 locals {
   # API column types -> Athena types. Timestamps stay as the API's ISO 8601 strings here;
@@ -13,6 +12,16 @@ locals {
     boolean   = "boolean"
     timestamp = "string"
   }
+
+  # projection.<partition>.<setting> for every partition's projection settings.
+  projection = merge([
+    for partition in var.partitions : {
+      for setting, value in partition.projection : "projection.${partition.name}.${setting}" => value
+    }
+  ]...)
+
+  # <location><name>=${name}/ for each partition, e.g. dt=${dt}/hour=${hour}/
+  template = "${var.location}${join("", [for partition in var.partitions : format("%s=$${%s}/", partition.name, partition.name)])}"
 }
 
 resource "aws_glue_catalog_table" "this" {
@@ -21,28 +30,18 @@ resource "aws_glue_catalog_table" "this" {
   description   = var.description
   table_type    = "EXTERNAL_TABLE"
 
-  parameters = {
-    "classification"              = "json"
-    "projection.enabled"          = "true"
-    "projection.dt.type"          = "date"
-    "projection.dt.format"        = "yyyy-MM-dd"
-    "projection.dt.range"         = "${var.first_day},NOW"
-    "projection.dt.interval"      = "1"
-    "projection.dt.interval.unit" = "DAYS"
-    "projection.hour.type"        = "integer"
-    "projection.hour.range"       = "0,23"
-    "projection.hour.digits"      = "2"
-    "storage.location.template"   = "${var.location}dt=$${dt}/hour=$${hour}/"
-  }
+  parameters = merge(local.projection, {
+    "classification"            = "json"
+    "projection.enabled"        = "true"
+    "storage.location.template" = local.template
+  })
 
-  partition_keys {
-    name = "dt"
-    type = "string"
-  }
-
-  partition_keys {
-    name = "hour"
-    type = "string"
+  dynamic "partition_keys" {
+    for_each = var.partitions
+    content {
+      name = partition_keys.value.name
+      type = "string"
+    }
   }
 
   storage_descriptor {

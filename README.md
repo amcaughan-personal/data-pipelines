@@ -30,7 +30,8 @@ work scales onto spot nodes and back to nothing.
 ## Planned layout
 
 ```
-pipelines/     one file per pipeline: its API spec, schedule and dbt models
+pipelines/     one file per pipeline: its feeds, each with its kind (window or snapshot),
+               schedule, API spec and columns
 dags/          one DAG generator reading pipelines/
 ingest/        one container image: an API spec in, raw JSON lines in S3 out
 dbt/           one dbt project, models/<pipeline>/
@@ -51,10 +52,10 @@ infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue d
 - [x] `infra/`: the lake (one bucket, a Glue database per layer, an Athena workgroup), and the pod role `data-pipelines-pod-tasks` (S3, Glue, Athena), trusting only `pods.eks.amazonaws.com` with `kubernetes-namespace = data-pipelines` and `kubernetes-service-account = tasks`
 
 ### The first pipeline (payments, hourly)
-- [x] `pipelines/payments.yaml`: the API spec and schedule (models come with `dbt/`)
+- [x] `pipelines/payments.yaml`: feeds `transactions` (window, hourly) and `merchants` (snapshot, daily)
 - [x] `ingest/`: pull a window from the API and write it to S3, one file per hour (tested locally against the API); image built locally
 - [ ] `dbt/`: bronze, silver and gold models for payments (run locally against Athena)
-- [x] `dags/`: generate a DAG per pipeline; ingest as a KubernetesPodOperator task per feed (dbt next)
+- [x] `dags/`: generate a DAG per feed (`<pipeline>_<feed>`, on its schedule); ingest as a KubernetesPodOperator task (dbt next)
 
 ### On the cluster
 - [x] Our own Airflow in `k8s/`, deployed into our namespace by eks-platform's Argo CD (KubernetesExecutor, git-sync from `dags/`, Postgres from the platform's CloudNativePG, task logs to S3), built on kind first

@@ -1,7 +1,9 @@
-"""One DAG per pipeline file (pipelines/<name>.yaml), on the pipeline's schedule.
+"""One DAG per feed in the pipeline files (pipelines/<name>.yaml): `<pipeline>_<feed>`, on the
+feed's schedule, so an hourly feed never waits on a daily one.
 
-Each feed in the pipeline is an ingest task: the ingest image, as its own pod in our
-namespace, landing the run's data interval (`--start`/`--end`) in the lake. The image and
+Each DAG's task is the ingest image, as its own pod in our namespace, landing the run's data
+interval (`--start`/`--end`) in the lake: a window feed's rows for it, a snapshot feed's whole
+dataset as its day. The image and
 bucket names come from the platform's ConfigMap `aws` (account and region), so the account ID
 stays out of this repo. The image is the one tagged with the commit these DAGs were loaded
 from (the images workflow tags every commit on main), unless INGEST_IMAGE_TAG pins another.
@@ -48,7 +50,7 @@ TASK_ENV_FROM = [
 
 def ingest_task(pipeline: str, feed: str) -> KubernetesPodOperator:
     return KubernetesPodOperator(
-        task_id=f"ingest_{feed}",
+        task_id="ingest",
         name=f"ingest-{pipeline}-{feed}".replace("_", "-"),
         image=INGEST_IMAGE,
         arguments=[
@@ -75,16 +77,16 @@ def ingest_task(pipeline: str, feed: str) -> KubernetesPodOperator:
 
 for path in sorted(PIPELINES_DIR.glob("*.yaml")):
     definition = yaml.safe_load(path.read_text())
-    with DAG(
-        dag_id=path.stem,
-        description=definition["description"],
-        # Each run covers one interval of the schedule (e.g. an hour), which ingest lands.
-        # Airflow 3's default for a cron schedule gives runs no interval.
-        schedule=CronDataIntervalTimetable(definition["schedule"], timezone="UTC"),
-        start_date=pendulum.parse(definition["start"]),
-        catchup=False,
-        max_active_runs=1,
-        tags=["pipeline"],
-    ):
-        for feed in definition["feeds"]:
+    for feed, spec in definition["feeds"].items():
+        with DAG(
+            dag_id=f"{path.stem}_{feed}",
+            description=f"{definition['description']} Feed: {feed} ({spec['kind']}).",
+            # Each run covers one interval of the schedule (an hour, a day), which ingest lands.
+            # Airflow 3's default for a cron schedule gives runs no interval.
+            schedule=CronDataIntervalTimetable(spec["schedule"], timezone="UTC"),
+            start_date=pendulum.parse(definition["start"]),
+            catchup=False,
+            max_active_runs=1,
+            tags=["pipeline", path.stem],
+        ):
             ingest_task(path.stem, feed)

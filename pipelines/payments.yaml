@@ -1,18 +1,19 @@
-# Payments: card transactions at a small payments company's merchants, pulled from the
-# data-simulator API one hour at a time.
+# Payments: a small payments company's card transactions and its merchants, pulled from the
+# data-simulator API.
 #
-# Everything about the pipeline is here: when it runs, and each feed's request and the
-# columns it must come back with. The ingest image and the raw Glue tables
-# (infra/terragrunt/live/raw-tables) read it.
+# Everything about the pipeline is here: each feed's kind and schedule, its request, and the
+# columns it must come back with. The DAGs (one per feed), the ingest image and the raw Glue
+# tables (infra/terragrunt/live/raw-tables) read it.
 
-description: "Card transactions at a small payments company's merchants."
-schedule: "@hourly"
-# The first hour to pull; the _history raw tables start on its day.
+description: "A small payments company's card transactions and its merchants."
+# The first interval to pull; the _history raw tables start on its day.
 start: "2026-11-01T00:00:00Z"
 
 feeds:
   # One hour of the transactions stream per run.
   transactions:
+    kind: window
+    schedule: "@hourly"
     endpoint: /v1/streams/window
     # The columns and types the API must return (its response's `types`). Ingest checks
     # every response against them before writing anything; the raw tables' columns come
@@ -94,3 +95,50 @@ feeds:
               min: 20
               anomalies:
               - {name: card_testing, multiply: 0.03, chance: 0.002}
+
+  # The merchants: the whole list once a day (every merchant in transactions is in it).
+  merchants:
+    kind: snapshot
+    schedule: "@daily"
+    endpoint: /v1/datasets
+    # The columns and types the API must return.
+    columns:
+      merchant_id: string
+      merchant_category: string
+      city: string
+      risk_tier: string
+      monthly_fee: integer
+    # The API's dataset spec: one row per merchant, the same IDs as the transactions stream.
+    spec:
+      name: merchants
+      description: 'The payments company''s merchants: one row each.'
+      seed: 20261101
+      profile_column: merchant_category
+      id_column: merchant_id
+      rows: {one_each: true}
+      common_columns:
+        city:
+          categorical:
+            Chicago: 0.4
+            Columbus: 0.25
+            Detroit: 0.2
+            Cleveland: 0.15
+        risk_tier:
+          categorical: {low: 0.8, medium: 0.15, high: 0.05}
+      profiles:
+        grocery:
+          count: 20
+          columns:
+            monthly_fee: {constant: 25}
+        restaurant:
+          count: 30
+          columns:
+            monthly_fee: {constant: 15}
+        online:
+          count: 15
+          columns:
+            monthly_fee: {constant: 40}
+        travel:
+          count: 5
+          columns:
+            monthly_fee: {constant: 60}

@@ -19,7 +19,15 @@ def test_unknown_feed_names_the_feeds_there_are(pipelines_dir):
 
 def test_unknown_column_type_is_refused(tmp_path):
     (tmp_path / "p.yaml").write_text(
-        "feeds:\n  f:\n    endpoint: /x\n    columns: {a: datetime}\n    spec: {}\n"
+        "feeds:\n  f:\n    kind: window\n    endpoint: /x\n    columns: {a: datetime}\n    spec: {}\n"
     )
     with pytest.raises(ValueError, match="unknown types"):
+        load_feed(tmp_path, "p", "f")
+
+
+def test_unknown_kind_is_refused(tmp_path):
+    (tmp_path / "p.yaml").write_text(
+        "feeds:\n  f:\n    kind: stream\n    endpoint: /x\n    columns: {a: string}\n    spec: {}\n"
+    )
+    with pytest.raises(ValueError, match="kind"):
         load_feed(tmp_path, "p", "f")
