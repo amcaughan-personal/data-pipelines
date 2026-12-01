@@ -1,5 +1,5 @@
 # Docker builds use the repo root as context: the dev container only to reach .tool-versions,
-# the ingest image to reach ingest/ and the pipeline files.
+# the ingest image to reach ingest/ and the pipeline files, the dbt image to reach dbt/.
 *
 !.tool-versions
 !ingest/pyproject.toml
@@ -7,4 +7,12 @@
 !ingest/.python-version
 !ingest/src/
 !pipelines/
+!dbt/pyproject.toml
+!dbt/uv.lock
+!dbt/.python-version
+!dbt/dbt_project.yml
+!dbt/profiles.yml
+!dbt/macros/
+!dbt/models/
+!dbt/data-tests/
 **/__pycache__

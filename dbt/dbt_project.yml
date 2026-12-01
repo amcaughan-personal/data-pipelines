@@ -1,0 +1,34 @@
+name: data_pipelines
+version: "1.0.0"
+profile: data_pipelines
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["data-tests"]
+clean-targets: ["target", "dbt_packages", "logs"]
+
+vars:
+  # Read the raw <table>_history tables instead of the 14-day ones (see macros/raw_source.sql).
+  backfill: false
+  # How many days the routine raw tables reach back (infra/terragrunt/live/raw-tables).
+  raw_window_days: 14
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  data_pipelines:
+    # One folder per pipeline (models/<pipeline>/), one Glue database per layer:
+    # data_pipelines_<layer> (the profile's schema + the layer).
+    +persist_docs: {relation: true, columns: true}
+    payments:
+      bronze:
+        +schema: bronze
+        +materialized: view
+      silver:
+        +schema: silver
+        +table_type: iceberg
+      gold:
+        +schema: gold
+        +materialized: table
+        +table_type: iceberg

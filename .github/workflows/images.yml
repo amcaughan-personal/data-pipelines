@@ -33,6 +33,8 @@ jobs:
           # inputs: what goes into the image (its COPY sources) and how it's built
           - image: ingest
             inputs: ingest pipelines .dockerignore .github/workflows/images.yml
+          - image: dbt
+            inputs: dbt .dockerignore .github/workflows/images.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

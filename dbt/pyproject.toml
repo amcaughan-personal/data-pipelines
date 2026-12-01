@@ -1,0 +1,14 @@
+[project]
+name = "dbt-project"
+version = "0.1.0"
+description = "The dbt project: bronze, silver and gold models over each pipeline's raw tables, on Athena."
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-core>=1.12,<1.13",
+    "dbt-athena>=1.11,<1.12",
+]
+
+[tool.uv]
+package = false
+# Never resolve to a package version published in the last week.
+exclude-newer = "1 week"

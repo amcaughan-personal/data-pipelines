@@ -22,6 +22,7 @@ updates:
     directories:
       - /.devcontainer
       - /ingest
+      - /dbt
     cooldown:
       default-days: 7
       # The org's own base image is already reviewed; take new digests right away.
@@ -34,7 +35,9 @@ updates:
   - package-ecosystem: uv
     multi-ecosystem-group: dependencies
     patterns: ["*"]
-    directory: /ingest
+    directories:
+      - /ingest
+      - /dbt
     cooldown:
       default-days: 7
   - package-ecosystem: helm
