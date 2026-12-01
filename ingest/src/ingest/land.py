@@ -1,14 +1,16 @@
-"""Land one window of a feed in the lake: one request, one file per hour.
+"""Land a feed in the lake, one Airflow run's worth (its data interval).
 
-The window comes from Airflow (a run's data interval) and must be whole hours. Each hour
-lands at a fixed key, so re-running a window replaces its files rather than duplicating
-rows. The response is checked against the feed's columns, and every row must fall inside
-the window, before anything is written.
+- A window feed: one request for the interval, one file per hour. The interval must be whole
+  hours, and every row must fall inside it.
+- A snapshot feed: one request for the whole dataset, one file for the interval's day.
+
+Each lands at fixed keys, so re-running an interval replaces its files rather than duplicating
+rows. Every response is checked against the feed's columns before anything is written.
 """
 
 import logging
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
 from ingest.api import ContractError, check_contract
@@ -37,6 +39,32 @@ def raw_key(feed: Feed, hour: datetime) -> str:
         f"raw/{feed.pipeline}/{feed.name}/dt={hour:%Y-%m-%d}/hour={hour:%H}/"
         f"{feed.name}-{hour:%Y%m%dT%H}.jsonl.gz"
     )
+
+
+def snapshot_key(feed: Feed, day: date) -> str:
+    """Where a day's snapshot of a feed lands, under the lake's raw/ prefix."""
+    return f"raw/{feed.pipeline}/{feed.name}/snapshot_date={day:%Y-%m-%d}/{feed.name}-{day:%Y%m%d}.jsonl.gz"
+
+
+def land_snapshot(api: Api, store: Store, feed: Feed, start: datetime, now: datetime) -> list[str]:
+    """Pull the whole dataset and write it as the snapshot of the interval's day (its start,
+    which must be midnight UTC). Returns the key written."""
+    start = start.astimezone(UTC)
+    if start != start.replace(hour=0, minute=0, second=0, microsecond=0):
+        raise ValueError(f"a snapshot's interval starts at midnight UTC, not {_iso(start)}")
+
+    response = api.post(feed.endpoint, feed.spec)
+    check_contract(response, feed.columns)
+
+    key = snapshot_key(feed, start.date())
+    metadata = {
+        "seed": str(response["seed"]),
+        "row-count": str(len(response["rows"])),
+        "pulled-at": _iso(now),
+    }
+    store.write_rows(key, response["rows"], metadata)
+    log.info("landed %s rows of %s/%s at %s", response["row_count"], feed.pipeline, feed.name, key)
+    return [key]
 
 
 def land_window(

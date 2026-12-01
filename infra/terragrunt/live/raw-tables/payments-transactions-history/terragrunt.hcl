@@ -24,5 +24,8 @@ inputs = {
   description   = "${local.pipeline.description} Feed transactions, one file per hour, as the API returned it. Everything since ${substr(local.pipeline.start, 0, 10)}, for full rebuilds."
   location      = "s3://${dependency.bucket.outputs.name}/raw/payments/transactions/"
   columns       = local.pipeline.feeds.transactions.columns
-  first_day     = substr(local.pipeline.start, 0, 10)
+  partitions = [
+    { name = "dt", projection = { type = "date", format = "yyyy-MM-dd", range = "${substr(local.pipeline.start, 0, 10)},NOW", interval = "1", "interval.unit" = "DAYS" } },
+    { name = "hour", projection = { type = "integer", range = "0,23", digits = "2" } },
+  ]
 }

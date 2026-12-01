@@ -11,7 +11,7 @@ variable "description" {
 }
 
 variable "location" {
-  description = "The S3 prefix holding the dt=/hour= folders, ending in a slash."
+  description = "The S3 prefix holding the partition folders, ending in a slash."
   type        = string
 }
 
@@ -20,7 +20,14 @@ variable "columns" {
   type        = map(string)
 }
 
-variable "first_day" {
-  description = "Where the projected partitions start: a yyyy-MM-dd date, or relative, e.g. NOW-14DAYS."
-  type        = string
+variable "partitions" {
+  description = <<-EOT
+    One folder level each, in order: its name and its Athena partition projection settings
+    (each becomes projection.<name>.<setting>), e.g.
+    { name = "dt", projection = { type = "date", format = "yyyy-MM-dd", range = "NOW-14DAYS,NOW", interval = "1", "interval.unit" = "DAYS" } }
+  EOT
+  type = list(object({
+    name       = string
+    projection = map(string)
+  }))
 }

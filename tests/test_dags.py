@@ -8,10 +8,16 @@ from pathlib import Path
 
 import pendulum
 import pytest
+import yaml
 from airflow.models.dagbag import DagBag
 
 DAGS_DIR = Path(__file__).resolve().parent.parent / "dags"
-PIPELINES = sorted(p.stem for p in (DAGS_DIR.parent / "pipelines").glob("*.yaml"))
+# (pipeline, feed) for every feed in the pipeline files.
+FEEDS = sorted(
+    (path.stem, feed)
+    for path in (DAGS_DIR.parent / "pipelines").glob("*.yaml")
+    for feed in yaml.safe_load(path.read_text())["feeds"]
+)
 
 
 @pytest.fixture(scope="module")
@@ -23,20 +29,20 @@ def test_dags_import(dagbag):
     assert dagbag.import_errors == {}
 
 
-def test_one_dag_per_pipeline(dagbag):
-    assert sorted(dagbag.dag_ids) == PIPELINES
+def test_one_dag_per_feed(dagbag):
+    assert sorted(dagbag.dag_ids) == sorted(f"{pipeline}_{feed}" for pipeline, feed in FEEDS)
 
 
-@pytest.mark.parametrize("pipeline", PIPELINES)
-def test_runs_cover_a_whole_interval(dagbag, pipeline):
-    dag = dagbag.dags[pipeline]
+@pytest.mark.parametrize("pipeline, feed", FEEDS)
+def test_runs_cover_a_whole_interval(dagbag, pipeline, feed):
+    dag = dagbag.dags[f"{pipeline}_{feed}"]
     run = dag.timetable.next_dagrun_info(last_automated_data_interval=None, restriction=_from(dag))
     assert run.data_interval.end > run.data_interval.start
 
 
-@pytest.mark.parametrize("pipeline", PIPELINES)
-def test_ingest_arguments_render(dagbag, pipeline):
-    dag = dagbag.dags[pipeline]
+@pytest.mark.parametrize("pipeline, feed", FEEDS)
+def test_ingest_arguments_render(dagbag, pipeline, feed):
+    dag = dagbag.dags[f"{pipeline}_{feed}"]
     run = dag.timetable.next_dagrun_info(last_automated_data_interval=None, restriction=_from(dag))
     context = {"data_interval_start": run.data_interval.start, "data_interval_end": run.data_interval.end}
     for task in dag.tasks:
@@ -44,6 +50,7 @@ def test_ingest_arguments_render(dagbag, pipeline):
         start, end = args[args.index("--start") + 1], args[args.index("--end") + 1]
         assert pendulum.parse(end) > pendulum.parse(start), task.task_id
         assert args[args.index("--pipeline") + 1] == pipeline
+        assert args[args.index("--feed") + 1] == feed
 
 
 def _from(dag):

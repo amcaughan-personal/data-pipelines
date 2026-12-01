@@ -26,5 +26,8 @@ inputs = {
   description   = "${local.pipeline.description} Feed transactions, one file per hour, as the API returned it. The last 14 days."
   location      = "s3://${dependency.bucket.outputs.name}/raw/payments/transactions/"
   columns       = local.pipeline.feeds.transactions.columns
-  first_day     = "NOW-14DAYS"
+  partitions = [
+    { name = "dt", projection = { type = "date", format = "yyyy-MM-dd", range = "NOW-14DAYS,NOW", interval = "1", "interval.unit" = "DAYS" } },
+    { name = "hour", projection = { type = "integer", range = "0,23", digits = "2" } },
+  ]
 }

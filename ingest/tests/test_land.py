@@ -5,13 +5,14 @@ from datetime import UTC, datetime
 import pytest
 
 from ingest.api import ContractError
-from ingest.land import land_window, raw_key
+from ingest.land import land_snapshot, land_window, raw_key, snapshot_key
 from ingest.pipelines import Feed
 from ingest.store import encode_rows
 
 FEED = Feed(
     "payments",
     "transactions",
+    "window",
     "/v1/streams/window",
     {"timestamp": "timestamp", "amount": "number"},
     {"seed": 1},
@@ -107,3 +108,34 @@ def test_rows_are_gzipped_json_lines():
         json.dumps({"a": 1}),
         json.dumps({"a": 2}),
     ]
+
+
+MERCHANTS = Feed("payments", "merchants", "snapshot", "/v1/datasets", {"merchant_id": "string"}, {"seed": 2})
+
+
+def test_a_snapshot_is_the_whole_dataset_as_the_interval_s_day():
+    api, store = (
+        FakeApi([{"merchant_id": "a"}, {"merchant_id": "b"}], types={"merchant_id": "string"}),
+        FakeStore(),
+    )
+
+    keys = land_snapshot(api, store, MERCHANTS, datetime(2026, 11, 29, tzinfo=UTC), NOW)
+
+    assert api.calls == [("/v1/datasets", {"seed": 2})]
+    assert keys == ["raw/payments/merchants/snapshot_date=2026-11-29/merchants-20261129.jsonl.gz"]
+    assert keys == [snapshot_key(MERCHANTS, datetime(2026, 11, 29).date())]
+    assert len(store.objects[keys[0]][0]) == 2
+
+
+def test_a_snapshot_starts_at_midnight():
+    with pytest.raises(ValueError, match="midnight"):
+        land_snapshot(FakeApi([]), FakeStore(), MERCHANTS, datetime(2026, 11, 29, 1, tzinfo=UTC), NOW)
+
+
+def test_nothing_is_written_when_a_snapshot_s_columns_differ():
+    store = FakeStore()
+    with pytest.raises(ContractError):
+        land_snapshot(
+            FakeApi([], types={"other": "string"}), store, MERCHANTS, datetime(2026, 11, 29, tzinfo=UTC), NOW
+        )
+    assert store.objects == {}
