@@ -112,8 +112,11 @@ manifests run on both.
 
 ## Monitoring that knows each feed's schedule
 
-Airflow's StatsD exporter is scraped by the platform's Prometheus, and ingest adds three
-metrics per run: rows landed, the end of the latest interval landed, and the interval's length.
+Airflow's StatsD exporter is scraped by the platform's Prometheus, and every ingest run adds
+three metrics: rows landed, the end of the latest interval landed, and the interval's length.
+Ingest only reports what it landed, as its task result; Airflow's worker sends the metrics.
+On EKS, network policies drop what a pod sends in its first few seconds, before the policies
+know its address, and an ingest run can be over by then.
 The last two make one alert rule work for every feed: `FeedBehind` fires when a feed is more
 than two of its own intervals behind, whether it runs every 5 minutes or once a day, with
 nothing to configure per feed. Alerts show in Alertmanager and Grafana, and are not sent
