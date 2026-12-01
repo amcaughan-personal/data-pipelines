@@ -18,7 +18,10 @@ tags every commit on main), unless IMAGE_TAG pins another. Image and bucket name
 the platform's ConfigMap `aws` (account and region), so the account ID stays out of this repo.
 
 Runs don't catch up from the pipeline's `start`: the first run is the latest complete interval.
-Earlier intervals are backfilled on purpose (`airflow backfill create`).
+Earlier intervals are backfilled on purpose (`airflow backfill create`). To run one interval by
+hand, trigger it with the interval's start as its logical date (`airflow dags trigger <dag>
+--logical-date <start>`): a run triggered without one has no interval to land, and one before
+the pipeline's `start` has no tasks.
 """
 
 import os
