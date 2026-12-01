@@ -61,9 +61,6 @@ def ingest_task(pipeline: str, feed: str) -> KubernetesPodOperator:
         env_from=TASK_ENV_FROM,
         # Its IAM role (data-pipelines-pod-tasks) comes with this service account.
         service_account_name="tasks",
-        # The ingest image is built for x86 only (GitHub's runners); the cluster also has ARM
-        # nodes, where it wouldn't start.
-        node_selector={"kubernetes.io/arch": "amd64"},
         container_resources=k8s.V1ResourceRequirements(
             requests={"cpu": "100m", "memory": "256Mi"}, limits={"memory": "512Mi"}
         ),
