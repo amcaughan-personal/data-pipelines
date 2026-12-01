@@ -23,7 +23,7 @@ locals {
 inputs = {
   database_name = dependency.raw_database.outputs.name
   name          = "payments_transactions"
-  description   = "${local.pipeline.description} Feed transactions, one file per hour, as the API returned it. The last 14 days."
+  description   = "${local.pipeline.feeds.transactions.spec.description} One file per hour, as the API returned it. The last 14 days."
   location      = "s3://${dependency.bucket.outputs.name}/raw/payments/transactions/"
   columns       = local.pipeline.feeds.transactions.columns
   partitions = [
