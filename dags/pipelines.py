@@ -5,8 +5,12 @@
   a window feed's rows for it or a snapshot feed's whole dataset as its day. A successful run
   updates the feed's asset.
 - `<pipeline>_dbt`, one per pipeline: the dbt image builds the pipeline's models
-  (dbt/models/<pipeline>/), whenever all of its window feeds have new data. Snapshot feeds
-  don't trigger it: they're dimensions, read as of their latest snapshot.
+  (dbt/models/<pipeline>/) on the pipeline's `dbt.schedule` if it sets one (e.g. hourly for a
+  5-minute feed), else whenever all of its window feeds have new data (snapshot feeds are
+  dimensions, read as of their latest snapshot), or all of its feeds if it has no window feeds.
+  A successful run updates the pipeline's models asset.
+- `<group>_dbt`, one per cross-pipeline group in dbt/cross_pipeline.yaml: builds
+  dbt/models/<group>/ once every pipeline it reads has rebuilt its models.
 
 Every task is its own pod in our namespace, as service account `tasks` (its IAM role). The
 images are the ones tagged with the commit these DAGs were loaded from (the images workflow
@@ -30,7 +34,9 @@ from airflow.timetables.interval import CronDataIntervalTimetable
 from kubernetes.client import models as k8s
 
 # git-sync checks out the whole repo; this file is in its dags/.
-PIPELINES_DIR = Path(__file__).resolve().parent.parent / "pipelines"
+REPO_DIR = Path(__file__).resolve().parent.parent
+PIPELINES_DIR = REPO_DIR / "pipelines"
+CROSS_PIPELINE_FILE = REPO_DIR / "dbt" / "cross_pipeline.yaml"
 
 
 def commit() -> str:
@@ -61,6 +67,22 @@ def image(name: str) -> str:
 def feed_asset(pipeline: str, feed: str) -> Asset:
     """A feed's raw data in the lake, updated by each successful ingest run."""
     return Asset(name=f"{pipeline}_{feed}", uri=f"s3://{LAKE_BUCKET}/raw/{pipeline}/{feed}/")
+
+
+def models_asset(pipeline: str) -> Asset:
+    """A pipeline's dbt models (across the lake's layers), updated by each successful dbt run."""
+    return Asset(name=f"{pipeline}_models")
+
+
+def all_of(assets: list[Asset]):
+    return functools.reduce(operator.and_, assets)
+
+
+def dbt_task(models: str, outlets: list[Asset]):
+    return task_pod(
+        "dbt_build", f"dbt-{models}", "dbt", ["build", "--select", f"path:models/{models}"], memory="1Gi",
+        outlets=outlets,
+    )
 
 
 def task_pod(task_id: str, pod_name: str, image_name: str, arguments: list[str], memory: str, **kwargs):
@@ -116,21 +138,33 @@ for path in sorted(PIPELINES_DIR.glob("*.yaml")):
                 outlets=[feed_asset(pipeline, feed)],
             )
 
-    window_feeds = [feed for feed, spec in definition["feeds"].items() if spec["kind"] == "window"]
+    feeds = definition["feeds"]
+    window_feeds = [feed for feed, spec in feeds.items() if spec["kind"] == "window"]
+    if "schedule" in definition.get("dbt", {}):
+        dbt_schedule = definition["dbt"]["schedule"]
+    else:
+        dbt_schedule = all_of([feed_asset(pipeline, feed) for feed in (window_feeds or feeds)])
     with DAG(
         dag_id=f"{pipeline}_dbt",
         description=f"{definition['description']} dbt: bronze, silver and gold.",
-        # When every window feed has new data (e.g. both hourly feeds have landed their hour).
-        schedule=functools.reduce(operator.and_, (feed_asset(pipeline, feed) for feed in window_feeds)),
+        schedule=dbt_schedule,
         start_date=start,
         catchup=False,
         max_active_runs=1,
         tags=["pipeline", pipeline, "dbt"],
     ):
-        task_pod(
-            "dbt_build",
-            f"dbt-{pipeline}",
-            "dbt",
-            ["build", "--select", f"path:models/{pipeline}"],
-            memory="1Gi",
-        )
+        dbt_task(pipeline, outlets=[models_asset(pipeline)])
+
+# Model groups that read several pipelines' models.
+cross_pipeline = yaml.safe_load(CROSS_PIPELINE_FILE.read_text()) if CROSS_PIPELINE_FILE.exists() else {}
+for group, spec in (cross_pipeline or {}).items():
+    with DAG(
+        dag_id=f"{group}_dbt",
+        description=f"{spec['description']} dbt, reading {', '.join(spec['reads'])}.",
+        schedule=all_of([models_asset(pipeline) for pipeline in spec["reads"]]),
+        start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
+        catchup=False,
+        max_active_runs=1,
+        tags=["cross-pipeline", group, "dbt"],
+    ):
+        dbt_task(group, outlets=[])

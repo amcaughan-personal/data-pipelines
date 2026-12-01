@@ -57,7 +57,7 @@ def test_one_request_one_file_per_hour():
             {"stream": {"seed": 1}, "window": {"from": "2026-11-29T10:00:00Z", "to": "2026-11-29T12:00:00Z"}},
         )
     ]
-    assert keys == [raw_key(FEED, at(10)), raw_key(FEED, at(11))]
+    assert keys == [raw_key(FEED, at(10), at(11)), raw_key(FEED, at(11), at(12))]
     assert [len(store.objects[k][0]) for k in keys] == [1, 2]
     assert store.objects[keys[1]][1] == {"seed": "1", "row-count": "2", "pulled-at": "2026-11-30T12:05:00Z"}
 
@@ -70,9 +70,27 @@ def test_an_hour_without_rows_still_lands_an_empty_file():
 
 def test_keys_are_partitioned_by_day_and_hour():
     assert (
-        raw_key(FEED, at(7))
+        raw_key(FEED, at(7), at(8))
         == "raw/payments/transactions/dt=2026-11-29/hour=07/transactions-20261129T07.jsonl.gz"
     )
+
+
+def test_a_five_minute_window_is_one_file_in_its_hour_named_by_its_minute():
+    store = FakeStore()
+    keys = land_window(FakeApi([row(10, 5), row(10, 9)]), store, FEED, at(10, 5), at(10, 10), NOW)
+    assert keys == ["raw/payments/transactions/dt=2026-11-29/hour=10/transactions-20261129T1005.jsonl.gz"]
+    assert len(store.objects[keys[0]][0]) == 2
+
+
+def test_a_window_across_an_hour_is_cut_at_the_hour():
+    store = FakeStore()
+    keys = land_window(FakeApi([row(10, 50), row(11, 10)]), store, FEED, at(10, 45), at(11, 15), NOW)
+    # Neither part is a whole hour, so both are named by their start minute.
+    assert [k.rsplit("/", 1)[1] for k in keys] == [
+        "transactions-20261129T1045.jsonl.gz",
+        "transactions-20261129T1100.jsonl.gz",
+    ]
+    assert [len(store.objects[k][0]) for k in keys] == [1, 1]
 
 
 def test_nothing_is_written_when_the_columns_differ():
@@ -92,13 +110,13 @@ def test_nothing_is_written_when_a_row_is_outside_the_window():
 @pytest.mark.parametrize(
     "start, end",
     [
-        (at(10, 30), at(11)),
+        (at(10, 30).replace(second=15), at(11)),
         (at(10), at(10)),
         (at(11), at(10)),
         (at(0), datetime(2026, 11, 30, 1, tzinfo=UTC)),
     ],
 )
-def test_window_must_be_1_to_24_whole_hours(start, end):
+def test_window_must_be_1_minute_to_24_hours_of_whole_minutes(start, end):
     with pytest.raises(ValueError):
         land_window(FakeApi([]), FakeStore(), FEED, start, end, NOW)
 

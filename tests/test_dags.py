@@ -94,3 +94,69 @@ def test_images_are_the_checkout_commit_s(tmp_path, monkeypatch):
         for task in dag.tasks:
             assert task.image.rsplit("/", 1)[1] in ("data-pipelines-ingest:0123abc", "data-pipelines-dbt:0123abc")
 
+
+
+FIXTURE_PIPELINES = {
+    # 5-minute readings, with its own hourly dbt schedule.
+    "fast.yaml": """
+description: Fast.
+start: "2026-11-01T00:00:00Z"
+dbt: {schedule: "@hourly"}
+feeds:
+  readings: {kind: window, schedule: "*/5 * * * *", endpoint: /x, columns: {a: string}, spec: {}}
+""",
+    # Snapshots only: its dbt runs on all of them.
+    "slow.yaml": """
+description: Slow.
+start: "2026-11-01T00:00:00Z"
+feeds:
+  places: {kind: snapshot, schedule: "@daily", endpoint: /x, columns: {a: string}, spec: {}}
+  things: {kind: snapshot, schedule: "@daily", endpoint: /x, columns: {a: string}, spec: {}}
+""",
+}
+FIXTURE_CROSS = """
+together:
+  description: Both.
+  reads: [fast, slow]
+"""
+
+
+@pytest.fixture(scope="module")
+def fixture_bag(tmp_path_factory):
+    import shutil
+
+    checkout = tmp_path_factory.mktemp("repo") / ".worktrees" / "0123abc"
+    shutil.copytree(DAGS_DIR, checkout / "dags")
+    (checkout / "pipelines").mkdir()
+    for name, text in FIXTURE_PIPELINES.items():
+        (checkout / "pipelines" / name).write_text(text)
+    (checkout / "dbt").mkdir()
+    (checkout / "dbt" / "cross_pipeline.yaml").write_text(FIXTURE_CROSS)
+    return DagBag(dag_folder=str(checkout / "dags"), include_examples=False)
+
+
+def test_a_pipeline_s_own_dbt_schedule_wins(fixture_bag):
+    assert fixture_bag.import_errors == {}
+    timetable = fixture_bag.dags["fast_dbt"].timetable
+    assert type(timetable).__name__ == "CronTriggerTimetable"
+    assert timetable.expression in ("@hourly", "0 * * * *")
+
+
+def test_without_window_feeds_dbt_runs_on_all_feeds(fixture_bag):
+    condition = fixture_bag.dags["slow_dbt"].timetable.asset_condition
+    assert sorted(a.name for a in condition.objects) == ["slow_places", "slow_things"]
+
+
+def test_each_pipeline_s_dbt_updates_its_models_asset(fixture_bag):
+    for pipeline in ("fast", "slow"):
+        (task,) = fixture_bag.dags[f"{pipeline}_dbt"].tasks
+        assert [o.name for o in task.outlets] == [f"{pipeline}_models"]
+
+
+def test_a_cross_pipeline_group_runs_when_all_its_pipelines_have_rebuilt(fixture_bag):
+    dag = fixture_bag.dags["together_dbt"]
+    condition = dag.timetable.asset_condition
+    assert type(condition).__name__ == "AssetAll"
+    assert sorted(a.name for a in condition.objects) == ["fast_models", "slow_models"]
+    (task,) = dag.tasks
+    assert task.arguments == ["build", "--select", "path:models/together"]
