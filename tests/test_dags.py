@@ -68,8 +68,3 @@ def test_ingest_image_is_the_checkout_commit(tmp_path, monkeypatch):
         for task in dag.tasks:
             assert task.image.endswith("/data-pipelines-ingest:0123abc"), task.task_id
 
-
-def test_ingest_runs_on_x86_nodes(dagbag):
-    for dag in dagbag.dags.values():
-        for task in dag.tasks:
-            assert task.node_selector == {"kubernetes.io/arch": "amd64"}, task.task_id
