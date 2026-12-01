@@ -1,0 +1,29 @@
+name: dbt-check
+
+# Parses the dbt project (no warehouse needed): every model, macro, ref, source and test
+# resolves. Runs on every pull request, so it can be a required check.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Parse the project
+        env:
+          AWS_ACCOUNT_ID: "000000000000" # profiles.yml needs one; nothing connects
+        run: |
+          uv sync --frozen
+          uv run dbt parse --profiles-dir . --warn-error

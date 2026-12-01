@@ -54,7 +54,7 @@ infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue d
 ### The first pipeline (payments, hourly)
 - [x] `pipelines/payments.yaml`: feeds `transactions` (window, hourly) and `merchants` (snapshot, daily)
 - [x] `ingest/`: pull a window from the API and write it to S3, one file per hour (tested locally against the API); image built locally
-- [ ] `dbt/`: bronze, silver and gold models for payments (run locally against Athena)
+- [x] `dbt/`: bronze, silver and gold models for payments' three feeds (run locally against Athena; image `data-pipelines-dbt`; `dbt parse` in CI)
 - [x] `dags/`: generate a DAG per feed (`<pipeline>_<feed>`, on its schedule); ingest as a KubernetesPodOperator task (dbt next)
 
 ### On the cluster

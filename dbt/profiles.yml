@@ -1,0 +1,15 @@
+# Where dbt runs: Athena, in our workgroup and lake bucket. The account comes from the
+# environment (the platform's ConfigMap aws on the cluster, your AWS session locally).
+data_pipelines:
+  target: default
+  outputs:
+    default:
+      type: athena
+      region_name: "{{ env_var('AWS_REGION', 'us-east-2') }}"
+      database: awsdatacatalog
+      # Each layer's models go to data_pipelines_<layer>.
+      schema: data_pipelines
+      work_group: data-pipelines
+      s3_staging_dir: "s3://data-pipelines-lake-{{ env_var('AWS_ACCOUNT_ID') }}/athena-results/"
+      s3_data_dir: "s3://data-pipelines-lake-{{ env_var('AWS_ACCOUNT_ID') }}/tables/"
+      threads: 4
