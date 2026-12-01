@@ -10,7 +10,8 @@
   dimensions, read as of their latest snapshot), or all of its feeds if it has no window feeds.
   A successful run updates the pipeline's models asset.
 - `<group>_dbt`, one per cross-pipeline group in dbt/cross_pipeline.yaml: builds
-  dbt/models/<group>/ once every pipeline it reads has rebuilt its models.
+  dbt/models/<group>/, and the tests tagged with the group's name, once every pipeline it
+  reads has rebuilt its models.
 
 Every task is its own pod in our namespace, as service account `tasks` (its IAM role). The
 images are the ones tagged with the commit these DAGs were loaded from (the images workflow
@@ -80,15 +81,8 @@ def all_of(assets: list[Asset]) -> AssetAll:
     return AssetAll(*assets)
 
 
-def dbt_task(models: str, outlets: list[Asset]):
-    return task_pod(
-        "dbt_build",
-        f"dbt-{models}",
-        "dbt",
-        ["build", "--select", f"path:models/{models}"],
-        memory="1Gi",
-        outlets=outlets,
-    )
+def dbt_task(models: str, selection: list[str], outlets: list[Asset]):
+    return task_pod("dbt_build", f"dbt-{models}", "dbt", ["build", *selection], memory="1Gi", outlets=outlets)
 
 
 def task_pod(task_id: str, pod_name: str, image_name: str, arguments: list[str], memory: str, **kwargs):
@@ -104,7 +98,8 @@ def task_pod(task_id: str, pod_name: str, image_name: str, arguments: list[str],
             requests={"cpu": "100m", "memory": memory}, limits={"memory": memory}
         ),
         get_logs=True,
-        on_finish_action="delete_pod",
+        # A failed task's pod stays, with its logs, until it's looked at (kubectl delete).
+        on_finish_action="delete_succeeded_pod",
         # Covers the minute after a merge when this commit's images aren't pushed yet, and
         # brief API, S3 or Athena failures.
         retries=2,
@@ -112,6 +107,14 @@ def task_pod(task_id: str, pod_name: str, image_name: str, arguments: list[str],
         **kwargs,
     )
 
+
+# Model groups that read several pipelines' models. A test that reads several pipelines (say,
+# that every sensor's store is in sales' stores) is tagged with the group that reads them all,
+# and runs in that group's build, not in each pipeline's.
+CROSS_PIPELINE = (
+    yaml.safe_load(CROSS_PIPELINE_FILE.read_text()) if CROSS_PIPELINE_FILE.exists() else None
+) or {}
+GROUP_TESTS = [arg for group in CROSS_PIPELINE for arg in ("--exclude", f"tag:{group}")]
 
 for path in sorted(PIPELINES_DIR.glob("*.yaml")):
     pipeline, definition = path.stem, yaml.safe_load(path.read_text())
@@ -163,11 +166,11 @@ for path in sorted(PIPELINES_DIR.glob("*.yaml")):
         max_active_runs=1,
         tags=["pipeline", pipeline, "dbt"],
     ):
-        dbt_task(pipeline, outlets=[models_asset(pipeline)])
+        dbt_task(
+            pipeline, ["--select", f"path:models/{pipeline}", *GROUP_TESTS], outlets=[models_asset(pipeline)]
+        )
 
-# Model groups that read several pipelines' models.
-cross_pipeline = yaml.safe_load(CROSS_PIPELINE_FILE.read_text()) if CROSS_PIPELINE_FILE.exists() else {}
-for group, spec in (cross_pipeline or {}).items():
+for group, spec in CROSS_PIPELINE.items():
     with DAG(
         dag_id=f"{group}_dbt",
         description=f"{spec['description']} dbt, reading {', '.join(spec['reads'])}.",
@@ -177,4 +180,4 @@ for group, spec in (cross_pipeline or {}).items():
         max_active_runs=1,
         tags=["cross-pipeline", group, "dbt"],
     ):
-        dbt_task(group, outlets=[])
+        dbt_task(group, ["--select", f"path:models/{group}", f"tag:{group}"], outlets=[])

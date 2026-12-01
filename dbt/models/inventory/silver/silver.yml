@@ -13,3 +13,5 @@ models:
         data_tests:
           - relationships:
               arguments: {to: ref('silver_stores'), field: store_id}
+              # Reads sales' stores too, so it runs in store_overview's build.
+              config: {tags: [store_overview]}

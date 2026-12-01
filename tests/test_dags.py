@@ -58,7 +58,12 @@ def test_dbt_runs_when_every_window_feed_has_new_data(dagbag, pipeline):
     # All of them, not any: one run once every window feed has landed.
     assert type(condition).__name__ == "AssetAll"
     (task,) = dag.tasks
-    assert task.arguments == ["build", "--select", f"path:models/{pipeline}"]
+    assert task.arguments == [
+        "build",
+        "--select",
+        f"path:models/{pipeline}",
+        *[a for g in CROSS_PIPELINE for a in ("--exclude", f"tag:{g}")],
+    ]
 
 
 @pytest.mark.parametrize("pipeline, feed", FEEDS)
@@ -158,10 +163,11 @@ def test_without_window_feeds_dbt_runs_on_all_feeds(fixture_bag):
     assert sorted(a.name for a in condition.objects) == ["slow_places", "slow_things"]
 
 
-def test_each_pipeline_s_dbt_updates_its_models_asset(fixture_bag):
+def test_each_pipeline_s_dbt_updates_its_models_asset_and_leaves_group_tests_out(fixture_bag):
     for pipeline in ("fast", "slow"):
         (task,) = fixture_bag.dags[f"{pipeline}_dbt"].tasks
         assert [o.name for o in task.outlets] == [f"{pipeline}_models"]
+        assert task.arguments[-2:] == ["--exclude", "tag:together"]
 
 
 def test_a_cross_pipeline_group_runs_when_all_its_pipelines_have_rebuilt(fixture_bag):
@@ -170,4 +176,4 @@ def test_a_cross_pipeline_group_runs_when_all_its_pipelines_have_rebuilt(fixture
     assert type(condition).__name__ == "AssetAll"
     assert sorted(a.name for a in condition.objects) == ["fast_models", "slow_models"]
     (task,) = dag.tasks
-    assert task.arguments == ["build", "--select", "path:models/together"]
+    assert task.arguments == ["build", "--select", "path:models/together", "tag:together"]
