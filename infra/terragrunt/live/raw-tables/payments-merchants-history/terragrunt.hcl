@@ -21,7 +21,7 @@ locals {
 inputs = {
   database_name = dependency.raw_database.outputs.name
   name          = "payments_merchants_history"
-  description   = "${local.pipeline.description} Feed merchants, the whole list once a day, as the API returned it. Everything since ${substr(local.pipeline.start, 0, 10)}, for full rebuilds."
+  description   = "${local.pipeline.feeds.merchants.spec.description} The whole list once a day, as the API returned it. Everything since ${substr(local.pipeline.start, 0, 10)}, for full rebuilds."
   location      = "s3://${dependency.bucket.outputs.name}/raw/payments/merchants/"
   columns       = local.pipeline.feeds.merchants.columns
   partitions = [

@@ -1,11 +1,11 @@
-# Payments: a small payments company's card transactions and its merchants, pulled from the
-# data-simulator API.
+# Payments: a small payments company's card transactions, refunds and merchants, pulled from
+# the data-simulator API.
 #
 # Everything about the pipeline is here: each feed's kind and schedule, its request, and the
 # columns it must come back with. The DAGs (one per feed), the ingest image and the raw Glue
 # tables (infra/terragrunt/live/raw-tables) read it.
 
-description: "A small payments company's card transactions and its merchants."
+description: "A small payments company's card transactions, refunds and merchants."
 # The first interval to pull; the _history raw tables start on its day.
 start: "2026-11-01T00:00:00Z"
 
@@ -142,3 +142,77 @@ feeds:
           count: 5
           columns:
             monthly_fee: {constant: 60}
+
+  # One hour of the refunds stream per run: the same merchants as transactions (same IDs),
+  # independent of individual transactions, so they join on merchant and time.
+  refunds:
+    kind: window
+    schedule: "@hourly"
+    endpoint: /v1/streams/window
+    # The columns and types the API must return.
+    columns:
+      timestamp: timestamp
+      merchant_id: string
+      merchant_category: string
+      refund_id: integer
+      reason: string
+      amount: number
+      anomaly: string
+    # The API's stream spec: about 6 refunds an hour; refund_burst marks unusually large ones.
+    spec:
+      name: refunds
+      description: Refunds at a small payments company's merchants.
+      seed: 20261102
+      start: '2026-01-01T00:00:00Z'
+      profile_column: merchant_category
+      id_column: merchant_id
+      rows:
+        rate: 6
+        per: 1h
+        from:
+          grocery: 0.3
+          restaurant: 0.2
+          online: 0.4
+          travel: 0.1
+      common_columns:
+        refund_id:
+          sequence: {start: 1}
+        reason:
+          categorical:
+            customer_request: 0.6
+            product_issue: 0.2
+            duplicate_charge: 0.12
+            fraud: 0.08
+      profiles:
+        grocery:
+          count: 20
+          columns:
+            amount:
+              lognormal: {median: 30, sigma: 0.7}
+              round: 2
+              anomalies:
+              - {name: refund_burst, multiply: 10, chance: 0.01}
+        restaurant:
+          count: 30
+          columns:
+            amount:
+              lognormal: {median: 22, sigma: 0.6}
+              round: 2
+              anomalies:
+              - {name: refund_burst, multiply: 10, chance: 0.01}
+        online:
+          count: 15
+          columns:
+            amount:
+              lognormal: {median: 40, sigma: 0.9}
+              round: 2
+              anomalies:
+              - {name: refund_burst, multiply: 10, chance: 0.03}
+        travel:
+          count: 5
+          columns:
+            amount:
+              lognormal: {median: 280, sigma: 0.8}
+              round: 2
+              anomalies:
+              - {name: refund_burst, multiply: 10, chance: 0.01}
