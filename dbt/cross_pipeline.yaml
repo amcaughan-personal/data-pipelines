@@ -1,0 +1,6 @@
+# Model groups that read several pipelines' models. Each is a folder, models/<group>/, built by
+# its own DAG (<group>_dbt) once every pipeline it reads has rebuilt its models.
+
+store_overview:
+  description: "The grocery chain's stores across sales, cold chain and inventory."
+  reads: [sales, cold_chain, inventory]

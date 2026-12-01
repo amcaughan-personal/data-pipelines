@@ -51,21 +51,21 @@ infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue d
 - [x] ECR repositories for the `ingest` and `dbt` images, and CI that builds and pushes them (`images` workflow; ingest now, dbt once it exists)
 - [x] `infra/`: the lake (one bucket, a Glue database per layer, an Athena workgroup), and the pod role `data-pipelines-pod-tasks` (S3, Glue, Athena), trusting only `pods.eks.amazonaws.com` with `kubernetes-namespace = data-pipelines` and `kubernetes-service-account = tasks`
 
-### The first pipeline (payments, hourly)
-- [x] `pipelines/payments.yaml`: feeds `transactions` (window, hourly) and `merchants` (snapshot, daily)
-- [x] `ingest/`: pull a window from the API and write it to S3, one file per hour (tested locally against the API); image built locally
-- [x] `dbt/`: bronze, silver and gold models for payments' three feeds (run locally against Athena; image `data-pipelines-dbt`; `dbt parse` in CI)
-- [x] `dags/`: a DAG per feed (`<pipeline>_<feed>`, on its schedule, ingest as a KubernetesPodOperator task that updates the feed's asset) and a dbt DAG per pipeline (`<pipeline>_dbt`, when all its window feeds have new data)
+### The pipelines: a grocery chain's 20 stores
+- [x] `pipelines/sales.yaml`: `transactions` and `refunds` (window, hourly), `stores` (snapshot, daily)
+- [x] `pipelines/cold_chain.yaml`: freezer and chiller `readings` (window, every 5 minutes; dbt hourly)
+- [x] `pipelines/inventory.yaml`: `stock` per product line per store (window, daily)
+- [x] `ingest/`: pull a window from the API and write it to S3, one file per hour or part of one (tested locally against the API)
+- [x] `dbt/`: bronze, silver and gold models per pipeline (`models/<pipeline>/`), and `store_overview` (stock at risk, a store scorecard) reading all three (`cross_pipeline.yaml`); `dbt parse` in CI
+- [x] `dags/`: a DAG per feed (`<pipeline>_<feed>`, on its schedule, ingest as a KubernetesPodOperator task that updates the feed's asset) a dbt DAG per pipeline (`<pipeline>_dbt`, when all its window feeds have new data, or on its own schedule) and per cross-pipeline group (`<group>_dbt`, when every pipeline it reads has rebuilt)
 
 ### On the cluster
 - [x] Our own Airflow in `k8s/`, deployed into our namespace by eks-platform's Argo CD (KubernetesExecutor, git-sync from `dags/`, Postgres from the platform's CloudNativePG, task logs to S3), built on kind first
 - [x] Task pods run in our namespace: they count against its budget and get its pod roles
 - [x] Task logs: Airflow lives in our namespace, so it reads live logs directly; finished tasks' logs are in S3 (`logs/airflow` in the lake, role `data-pipelines-pod-airflow`)
 - [x] eks-platform: onboarded (`gitops/tenants/data-pipelines/values.yaml`: repo, `tasks` and `airflow` pod roles)
-- [ ] Run payments end to end on kind (done), then once on EKS
+- [ ] Run every pipeline end to end on kind, then once on EKS
 
-### More pipelines
-- [ ] IoT sensors every 5 minutes (anomalies), inventory daily
-- [ ] A gold model fed by two pipelines, run when both update (Airflow Assets)
+### Next
 - [ ] Dashboards and alerts for this repo's pipelines (rows per hour, last successful dbt run)
 - [ ] Design decisions doc

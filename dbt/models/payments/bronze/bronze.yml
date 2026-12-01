@@ -1,7 +1,0 @@
-models:
-  - name: bronze_transactions
-    description: Raw transactions with proper types and names; one row per raw row.
-  - name: bronze_refunds
-    description: Raw refunds with proper types and names; one row per raw row.
-  - name: bronze_merchants
-    description: Every daily merchants snapshot; one row per merchant per snapshot.

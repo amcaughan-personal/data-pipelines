@@ -1,0 +1,15 @@
+models:
+  - name: silver_stock
+    description: One row per product line per daily count, with the stock's value; merged in incrementally by day.
+    columns:
+      - name: stock_count_id
+        data_tests: [unique, not_null]
+      - name: storage_class
+        data_tests:
+          - accepted_values:
+              arguments: {values: [frozen, chilled, ambient]}
+      - name: store_id
+        description: Every product line is stocked in one of the chain's stores.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('silver_stores'), field: store_id}

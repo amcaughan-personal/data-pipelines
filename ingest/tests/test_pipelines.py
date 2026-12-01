@@ -14,7 +14,7 @@ def test_every_pipeline_feed_loads(pipelines_dir):
 
 def test_unknown_feed_names_the_feeds_there_are(pipelines_dir):
     with pytest.raises(ValueError, match="transactions"):
-        load_feed(pipelines_dir, "payments", "nope")
+        load_feed(pipelines_dir, "sales", "nope")
 
 
 def test_unknown_column_type_is_refused(tmp_path):

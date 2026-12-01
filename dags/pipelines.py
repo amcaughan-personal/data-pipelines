@@ -21,15 +21,13 @@ Runs don't catch up from the pipeline's `start`: the first run is the latest com
 Earlier intervals are backfilled on purpose (`airflow backfill create`).
 """
 
-import functools
-import operator
 import os
 from pathlib import Path
 
 import pendulum
 import yaml
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
-from airflow.sdk import DAG, Asset
+from airflow.sdk import DAG, Asset, AssetAll
 from airflow.timetables.interval import CronDataIntervalTimetable
 from kubernetes.client import models as k8s
 
@@ -74,13 +72,18 @@ def models_asset(pipeline: str) -> Asset:
     return Asset(name=f"{pipeline}_models")
 
 
-def all_of(assets: list[Asset]):
-    return functools.reduce(operator.and_, assets)
+def all_of(assets: list[Asset]) -> AssetAll:
+    """A schedule that runs once every one of these assets has been updated (even just one)."""
+    return AssetAll(*assets)
 
 
 def dbt_task(models: str, outlets: list[Asset]):
     return task_pod(
-        "dbt_build", f"dbt-{models}", "dbt", ["build", "--select", f"path:models/{models}"], memory="1Gi",
+        "dbt_build",
+        f"dbt-{models}",
+        "dbt",
+        ["build", "--select", f"path:models/{models}"],
+        memory="1Gi",
         outlets=outlets,
     )
 
@@ -128,10 +131,14 @@ for path in sorted(PIPELINES_DIR.glob("*.yaml")):
                 f"ingest-{pipeline}-{feed}",
                 "ingest",
                 [
-                    "--pipeline", pipeline,
-                    "--feed", feed,
-                    "--start", "{{ data_interval_start.isoformat() }}",
-                    "--end", "{{ data_interval_end.isoformat() }}",
+                    "--pipeline",
+                    pipeline,
+                    "--feed",
+                    feed,
+                    "--start",
+                    "{{ data_interval_start.isoformat() }}",
+                    "--end",
+                    "{{ data_interval_end.isoformat() }}",
                 ],
                 memory="512Mi",
                 env_vars={"API_URL": os.environ["API_URL"], "LAKE_BUCKET": LAKE_BUCKET},

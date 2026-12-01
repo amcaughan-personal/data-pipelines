@@ -21,14 +21,20 @@ models:
     # One folder per pipeline (models/<pipeline>/), one Glue database per layer:
     # data_pipelines_<layer> (the profile's schema + the layer).
     +persist_docs: {relation: true, columns: true}
-    payments:
+    # One folder per pipeline, each with the same layers.
+    sales: &layers
       bronze:
         +schema: bronze
         +materialized: view
       silver:
         +schema: silver
         +table_type: iceberg
-      gold:
+      gold: &gold
         +schema: gold
         +materialized: table
         +table_type: iceberg
+    cold_chain: *layers
+    inventory: *layers
+    # Cross-pipeline groups (cross_pipeline.yaml) are gold only.
+    store_overview:
+      gold: *gold

@@ -1,0 +1,99 @@
+# Cold chain: freezer and chiller temperatures in the stores, every 5 minutes.
+#
+# One of the grocery chain's pipelines, pulled from the data-simulator API. The chain has 20
+# stores (12 supermarkets, 8 express), and every feed carries store_id, so the pipelines join
+# up (dbt/cross_pipeline.yaml).
+#
+# Everything about the pipeline is here: each feed's kind and schedule, its request, and the
+# columns it must come back with. The DAGs, the ingest image and the raw Glue tables
+# (infra/terragrunt/live/raw-tables) read it.
+
+description: "Freezer and chiller temperatures in the grocery chain's stores."
+# The first interval to pull; the _history raw tables start on its day.
+start: "2026-12-01T00:00:00Z"
+# Its models rebuild hourly, not every 5 minutes.
+dbt:
+  schedule: "@hourly"
+
+feeds:
+  # Five minutes of sensor readings per run.
+  readings:
+    kind: window
+    schedule: "*/5 * * * *"
+    endpoint: /v1/streams/window
+    columns:
+      timestamp: timestamp
+      sensor_id: string
+      sensor_type: string
+      reading_id: integer
+      store_id: string
+      calibration_offset: number
+      temperature_c: number
+      anomaly: string
+    # Sensors and product lines are spread over the stores (&stores, the chain's 20).
+    spec:
+      name: readings
+      description: Freezer and chiller temperatures in the chain's stores, every 5 minutes.
+      seed: 20261214
+      start: '2026-01-01T00:00:00Z'
+      profile_column: sensor_type
+      id_column: sensor_id
+      rows: {every: 5m, one_each: true}
+      common_columns:
+        reading_id:
+          sequence: {start: 1}
+      profiles:
+        freezer:
+          count: 30
+          columns:
+            store_id:
+              categorical: &stores
+                - supermarket_0001
+                - supermarket_0002
+                - supermarket_0003
+                - supermarket_0004
+                - supermarket_0005
+                - supermarket_0006
+                - supermarket_0007
+                - supermarket_0008
+                - supermarket_0009
+                - supermarket_0010
+                - supermarket_0011
+                - supermarket_0012
+                - express_0001
+                - express_0002
+                - express_0003
+                - express_0004
+                - express_0005
+                - express_0006
+                - express_0007
+                - express_0008
+              per: sensor_id
+            calibration_offset:
+              normal: {mean: 0, stddev: 0.4}
+              per: sensor_id
+              round: 2
+            temperature_c:
+              constant: -20
+              add_column: calibration_offset
+              noise:
+                normal: {stddev: 0.6}
+              round: 2
+              anomalies: [{name: door_open, add: 6, chance: 0.01}, {name: compressor_failure, add: 16, chance: 0.002}]
+        chiller:
+          count: 40
+          columns:
+            store_id:
+              categorical: *stores
+              per: sensor_id
+            calibration_offset:
+              normal: {mean: 0, stddev: 0.4}
+              per: sensor_id
+              round: 2
+            temperature_c:
+              constant: 4
+              add_column: calibration_offset
+              noise:
+                normal: {stddev: 0.4}
+              round: 2
+              anomalies: [{name: door_open, add: 5, chance: 0.01}, {name: compressor_failure, add: 9, chance: 0.002}]
