@@ -2,7 +2,7 @@
 # docs/monitoring.md): what to scrape, when to alert, and the pipelines dashboard.
 #
 # Metrics come from the StatsD exporter: Airflow's own (runs, tasks, the scheduler's heartbeat)
-# and ingest's (rows landed, and the latest interval landed per feed; ingest/src/ingest/metrics.py).
+# and ingest runs' (rows landed, and the latest interval landed per feed; dags/pipelines.py).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

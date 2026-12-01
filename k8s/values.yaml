@@ -11,7 +11,7 @@ airflow:
     enabled: false
   redis:
     enabled: false
-  # Airflow's metrics (and ingest's, see ingest/src/ingest/metrics.py) go to a StatsD
+  # Airflow's metrics (and what ingest runs landed, see dags/pipelines.py) go to a StatsD
   # exporter, which the platform's Prometheus scrapes (templates/monitoring.yaml).
   statsd:
     enabled: true
@@ -47,7 +47,7 @@ airflow:
       value: aws://
     - name: API_URL
       value: https://d1dfbd1pkurhz5.cloudfront.net
-    # Where ingest tasks send what they landed: the StatsD exporter above.
+    # Where the workers send what ingest runs landed: the StatsD exporter above.
     - name: STATSD_HOST
       value: data-pipelines-statsd
 

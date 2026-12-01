@@ -9,20 +9,25 @@ Configuration (environment variables):
 - `API_URL`: the data-simulator API's base URL
 - `LAKE_BUCKET`: the lake bucket
 - `PIPELINES_DIR`: where the pipeline files are (default: `pipelines`)
-- `STATSD_HOST` (optional): where to send what the run landed (see metrics.py)
+
+Run by Airflow's KubernetesPodOperator, it reports what it landed (rows, files) as the task's
+result, in /airflow/xcom/return.json; Airflow turns that into metrics (dags/pipelines.py).
 """
 
 import argparse
+import json
 import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ingest import metrics
 from ingest.api import ApiClient
 from ingest.land import land_snapshot, land_window
 from ingest.pipelines import load_feed
 from ingest.store import S3Store
+
+# Where KubernetesPodOperator collects a task's result from, when it asks for one.
+RESULT_DIR = Path("/airflow/xcom")
 
 
 def main() -> None:
@@ -43,7 +48,13 @@ def main() -> None:
     else:
         keys = land_window(api, store, feed, args.start, args.end, now)
     logging.getLogger("ingest").info("wrote %d files, first %s", len(keys), keys[0])
-    metrics.send(feed.pipeline, feed.name, store.rows_written, args.start, args.end)
+    report(RESULT_DIR, rows=store.rows_written, files=len(keys))
+
+
+def report(directory: Path, rows: int, files: int) -> None:
+    """Leave what was landed for Airflow, if it's collecting (the directory exists)."""
+    if directory.is_dir():
+        (directory / "return.json").write_text(json.dumps({"rows": rows, "files": files}))
 
 
 if __name__ == "__main__":
