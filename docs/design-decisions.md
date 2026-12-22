@@ -18,7 +18,7 @@ models' rules against.
 `pipelines/<name>.yaml` holds everything about a pipeline: each feed's kind, schedule,
 request, and the columns it must come back with. The DAGs, the ingest image and the raw Glue
 tables all read it, so they can't disagree. Adding a feed is an entry there, two raw-table
-units, and its models; adding a pipeline is a new file. There is no per-pipeline code.
+units, its models, and its name in `k8s/values.yaml` for alerts; adding a pipeline is a new file. There is no per-pipeline code.
 
 The columns are a contract: ingest checks every response's column types against them before
 writing anything, so a change in the API fails the run instead of landing data the tables
