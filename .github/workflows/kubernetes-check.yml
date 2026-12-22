@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   kubernetes:
-    uses: amcaughan-personal/shared-workflows/.github/workflows/kubernetes-check.yml@18f3f0347d48c3124f9d9efbccfeee6d9bba76b6 # v2.6.1
+    uses: amcaughan-personal/shared-workflows/.github/workflows/kubernetes-check.yml@f37823e61007294197860a5c8aac48acc257bcc3 # v2.10.0
     with:
       manifests_dir: k8s
       kubernetes_version: 1.37.0
