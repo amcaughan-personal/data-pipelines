@@ -129,3 +129,10 @@ airflow:
     resources:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {memory: 768Mi}
+
+# Every feed in pipelines/, for the alert on feeds that never start (templates/monitoring.yaml;
+# a chart can't read files outside its folder). tests/test_dags.py checks they match.
+feeds:
+  cold_chain: [readings]
+  inventory: [stock]
+  sales: [transactions, refunds, stores]

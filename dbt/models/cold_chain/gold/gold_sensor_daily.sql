@@ -1,4 +1,4 @@
--- Per sensor and complete day: how many readings arrived (288 is all of them, one every 5
+-- Per sensor and day before the latest one: how many readings arrived (288 is all of them, one every 5
 -- minutes), and how many were out of range or critical, next to the API's labels of what
 -- really happened (doors left open, compressor failures). Checks the thresholds in
 -- silver_readings: a critical reading that isn't a compressor failure is a false alarm.

@@ -18,7 +18,7 @@ models' rules against.
 `pipelines/<name>.yaml` holds everything about a pipeline: each feed's kind, schedule,
 request, and the columns it must come back with. The DAGs, the ingest image and the raw Glue
 tables all read it, so they can't disagree. Adding a feed is an entry there, two raw-table
-units, and its models; adding a pipeline is a new file. There is no per-pipeline code.
+units, its models, and its name in `k8s/values.yaml` for alerts; adding a pipeline is a new file. There is no per-pipeline code.
 
 The columns are a contract: ingest checks every response's column types against them before
 writing anything, so a change in the API fails the run instead of landing data the tables
@@ -64,8 +64,11 @@ over the same files:
   constant, because Athena prunes partitions only for constants. The run refuses to continue,
   saying how to catch up, if that day is older than the 14-day raw tables reach: a normal run
   would otherwise skip days silently.
-- **gold**: tables rebuilt each run, small enough not to need merging. They use complete days
-  only, except the hourly temperature table.
+- **gold**: tables rebuilt each run, small enough not to need merging. They leave out
+  the latest day, which is still filling up (except the hourly temperature table). Earlier days
+  can have gaps too, since the cluster goes down nightly and runs don't catch up, so tables that
+  add up hourly or 5-minute feeds carry `hours_covered`. Dropping partial days instead would
+  leave the tables almost empty between backfills.
 
 Tests that read two pipelines' models (every sensor's store is a known store) are tagged with
 the group that reads both, so they run where both are built.
