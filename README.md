@@ -19,7 +19,7 @@ join up by store. Why it's built this way, and what each choice gives up:
 
 ## How it fits with eks-platform
 
-- **eks-platform** runs the cluster, Airflow itself and the shared add-ons, and onboards this
+- **eks-platform** runs the cluster and the shared add-ons (Argo CD, Postgres, monitoring), and onboards this
   repo as a tenant with one file, `gitops/tenants/data-pipelines/values.yaml`: a namespace
   with a budget and default pod sizes, an Argo CD project limited to this repo's `k8s/`
   folder and that namespace, traffic into the namespace only from inside it, and Pod
@@ -31,7 +31,7 @@ join up by store. Why it's built this way, and what each choice gives up:
   the cluster, namespace and service account; each role's trust policy requires
   `kubernetes-namespace = data-pipelines` and its own `kubernetes-service-account`, so the role
   refuses any other pods, even ones the platform linked it to by mistake.
-- **This repo** owns the work: pipeline definitions, DAGs, container images, and its own AWS
+- **This repo** owns the work: its own Airflow, pipeline definitions, DAGs, container images, and its own AWS
   resources (buckets, Glue databases, the IAM roles its pods use).
 - Airflow pulls the DAGs from here with git-sync; anything else this repo runs on the cluster
   goes in `k8s/`, which Argo CD deploys into this repo's namespace.
@@ -79,7 +79,9 @@ kubectl -n data-pipelines port-forward svc/data-pipelines-api-server 8080   # Ai
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80          # "Data pipelines" dashboard
 ```
 
-On kind, pods use your AWS session's credentials, which last about an hour: when tasks fail
+Either way, tasks use this AWS account's image registry and lake bucket, so running them elsewhere
+means applying `infra/` to your own account first. On kind, pods use your AWS session's
+credentials, which last about an hour: when tasks fail
 with expired credentials, run eks-platform's `scripts/local-cluster.sh credentials
 data-pipelines tasks` again.
 

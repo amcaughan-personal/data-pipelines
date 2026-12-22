@@ -21,8 +21,8 @@ log = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
 
-# One request covers the whole window. A day of a feed stays far inside the API's
-# 100,000-cell response limit at the rates the pipelines use.
+# One request covers the whole window. The API's 100,000-cell response limit caps the busiest
+# feeds sooner, at about 14 hours.
 MAX_WINDOW = timedelta(hours=24)
 
 
