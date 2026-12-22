@@ -92,6 +92,12 @@ def _from(dag):
     return TimeRestriction(earliest=dag.start_date, latest=None, catchup=True)
 
 
+def test_every_feed_has_a_not_started_alert():
+    values = yaml.safe_load((DAGS_DIR.parent / "k8s" / "values.yaml").read_text())
+    alerted = sorted((pipeline, feed) for pipeline, feeds in values["feeds"].items() for feed in feeds)
+    assert alerted == FEEDS
+
+
 def test_images_are_the_checkout_commit_s(tmp_path, monkeypatch):
     # Laid out as git-sync checks a commit out: .worktrees/<commit>/{dags,pipelines}.
     import shutil

@@ -70,8 +70,9 @@ scripts/       status.sh: every DAG's latest run, and failed task pods with thei
 
 ## Running it
 
-On the cluster (EKS, or kind from eks-platform's `scripts/local-cluster.sh`), new DAGs start
-paused; unpause them in the UI or with `airflow dags unpause`. Then:
+On the cluster (EKS, or kind from eks-platform's `scripts/local-cluster.sh`), every DAG
+starts paused on each new cluster, as Airflow's database goes with the old one. Unpause them in
+the UI or with `airflow dags unpause`. Then:
 
 ```bash
 scripts/status.sh                                                    # runs, failed pods
@@ -84,7 +85,8 @@ with expired credentials, run eks-platform's `scripts/local-cluster.sh credentia
 data-pipelines tasks` again.
 
 **Alerts** (in Grafana and Alertmanager): a DAG run failed, a feed more than two of its
-intervals behind, Airflow's scheduler stopped.
+intervals behind, a feed that hasn't started an hour after the cluster came up, Airflow's
+scheduler stopped.
 
 **Backfills:** runs start at the latest complete interval. To fill earlier days, run ingest for
 whole hours (the same files hourly runs write; windows of up to about 14 hours for the busiest
