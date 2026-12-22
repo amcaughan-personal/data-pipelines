@@ -1,8 +1,8 @@
 models:
   - name: gold_daily_department_sales
-    description: Per complete day and department, transactions, declines, money approved and refunds.
+    description: Per day and department, transactions, declines, money approved and refunds, with the hours of the day covered.
   - name: gold_store_performance
-    description: Each store over the last 30 complete days, with its format, city and floor area.
+    description: Each store over the 30 days before the latest one, with its format, city and floor area.
     columns:
       - name: store_id
         data_tests: [unique, not_null]
@@ -11,4 +11,4 @@ models:
   - name: gold_card_testing
     description: Daily precision and recall of a simple card-testing rule against the API's labels.
   - name: gold_refund_reasons
-    description: Per complete day and refund reason, refunds, money and refund bursts.
+    description: Per day and refund reason, refunds, money and refund bursts, with the hours of the day covered.
