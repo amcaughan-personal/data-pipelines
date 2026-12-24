@@ -6,7 +6,7 @@
 A window feed lands the interval's rows, a snapshot feed the whole dataset as the interval's day.
 
 Configuration (environment variables):
-- `API_URL`: the data-simulator API's base URL
+- `API_URL`: the data-simulator API's base URL (default: the address the API publishes in SSM)
 - `LAKE_BUCKET`: the lake bucket
 - `PIPELINES_DIR`: where the pipeline files are (default: `pipelines`)
 
@@ -20,11 +20,17 @@ import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
+
+import boto3
 
 from ingest.api import ApiClient
 from ingest.land import land_snapshot, land_window
 from ingest.pipelines import load_feed
 from ingest.store import S3Store
+
+# Where the data-simulator API publishes its address (its front-door stack).
+API_URL_PARAMETER = "/services/data-simulator-api/prod/url"
 
 # Where KubernetesPodOperator collects a task's result from, when it asks for one.
 RESULT_DIR = Path("/airflow/xcom")
@@ -42,13 +48,21 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     feed = load_feed(Path(os.environ.get("PIPELINES_DIR", "pipelines")), args.pipeline, args.feed)
-    api, store, now = ApiClient(os.environ["API_URL"]), S3Store(os.environ["LAKE_BUCKET"]), datetime.now(UTC)
+    api, store, now = ApiClient(api_url()), S3Store(os.environ["LAKE_BUCKET"]), datetime.now(UTC)
     if feed.kind == "snapshot":
         keys = land_snapshot(api, store, feed, args.start, now)
     else:
         keys = land_window(api, store, feed, args.start, args.end, now)
     logging.getLogger("ingest").info("wrote %d files, first %s", len(keys), keys[0])
     report(RESULT_DIR, rows=store.rows_written, files=len(keys))
+
+
+def api_url(ssm: Any = None) -> str:
+    """`API_URL` if it's set, otherwise the address the API publishes, so a new one needs no change here."""
+    if url := os.environ.get("API_URL"):
+        return url
+    ssm = ssm or boto3.client("ssm", region_name=os.environ["AWS_REGION"])
+    return ssm.get_parameter(Name=API_URL_PARAMETER)["Parameter"]["Value"]
 
 
 def report(directory: Path, rows: int, files: int) -> None:

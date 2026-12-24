@@ -101,7 +101,7 @@ docker run --rm --env-file aws.env <registry>/data-pipelines-dbt:<commit> \
   build --full-refresh --vars '{backfill: true}'
 ```
 
-(`aws.env`: AWS credentials, `AWS_REGION`, `API_URL`, `LAKE_BUCKET`, `AWS_ACCOUNT_ID`.)
+(`aws.env`: AWS credentials, `AWS_REGION`, `LAKE_BUCKET`, `AWS_ACCOUNT_ID`.)
 
 ## Checks
 
