@@ -6,6 +6,9 @@ metadata:
   name: airflow-db
 spec:
   instances: 1
+  # Let its node drain. A disruption budget can't keep a single instance up, only make it wait
+  # for a spot node's end and then minutes more for its disk; drained, it moves in the warning.
+  enablePDB: false
   storage:
     size: 1Gi
   resources:
