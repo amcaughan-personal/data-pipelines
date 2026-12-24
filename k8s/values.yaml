@@ -46,7 +46,7 @@ airflow:
     - name: AIRFLOW_CONN_AWS_DEFAULT
       value: aws://
     - name: API_URL
-      value: https://d1dfbd1pkurhz5.cloudfront.net
+      value: https://dugofbkmzxbl.cloudfront.net
     # Where the workers send what ingest runs landed: the StatsD exporter above.
     - name: STATSD_HOST
       value: data-pipelines-statsd
