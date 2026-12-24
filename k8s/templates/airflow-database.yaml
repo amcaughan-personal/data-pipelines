@@ -9,6 +9,9 @@ spec:
   # Let its node drain. A disruption budget can't keep a single instance up, only make it wait
   # for a spot node's end and then minutes more for its disk; drained, it moves in the warning.
   enablePDB: false
+  # Airflow keeps its connections open, so don't wait the default three minutes for them to
+  # close: a spot node gives two.
+  smartShutdownTimeout: 10
   storage:
     size: 1Gi
   resources:
