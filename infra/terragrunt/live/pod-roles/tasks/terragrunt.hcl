@@ -23,6 +23,12 @@ inputs = {
   service_account = "tasks"
 
   statements = [
+    # Where the data-simulator API publishes its address.
+    {
+      sid       = "ReadApiAddress"
+      actions   = ["ssm:GetParameter"]
+      resources = ["arn:aws:ssm:us-east-2:${get_aws_account_id()}:parameter/services/data-simulator-api/*"]
+    },
     {
       sid       = "UseLakeFiles"
       actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]

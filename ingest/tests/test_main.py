@@ -1,6 +1,22 @@
 import json
 
-from ingest.__main__ import report
+from ingest.__main__ import API_URL_PARAMETER, api_url, report
+
+
+class FakeSsm:
+    def get_parameter(self, Name):
+        assert Name == API_URL_PARAMETER
+        return {"Parameter": {"Value": "https://published.example.test/"}}
+
+
+def test_uses_the_address_the_api_publishes(monkeypatch):
+    monkeypatch.delenv("API_URL", raising=False)
+    assert api_url(FakeSsm()) == "https://published.example.test/"
+
+
+def test_api_url_overrides_the_published_address(monkeypatch):
+    monkeypatch.setenv("API_URL", "https://local.example.test")
+    assert api_url(FakeSsm()) == "https://local.example.test"
 
 
 def test_reports_what_was_landed_when_airflow_collects(tmp_path):

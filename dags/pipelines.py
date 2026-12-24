@@ -185,7 +185,7 @@ for path in sorted(PIPELINES_DIR.glob("*.yaml")):
                     "{{ data_interval_end.isoformat() }}",
                 ],
                 memory="512Mi",
-                env_vars={"API_URL": os.environ["API_URL"], "LAKE_BUCKET": LAKE_BUCKET},
+                env_vars={"LAKE_BUCKET": LAKE_BUCKET},
                 outlets=[feed_asset(pipeline, feed)],
                 # Ingest's result (rows, files), sent on as metrics.
                 do_xcom_push=True,

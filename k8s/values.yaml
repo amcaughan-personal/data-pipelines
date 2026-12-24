@@ -29,7 +29,7 @@ airflow:
       secretKey: uri
 
   # What the DAGs need to build their tasks (dags/pipelines.py): the platform's account and
-  # region, and the data-simulator API. The images are the ones tagged with the DAGs' commit;
+  # region. The images are the ones tagged with the DAGs' commit;
   # set IMAGE_TAG here only to pin another (e.g. to roll back).
   # On the local kind cluster (no Pod Identity) the Secret aws-credentials stands in for the
   # role; it doesn't exist on EKS.
@@ -45,8 +45,6 @@ airflow:
       value: s3://data-pipelines-lake-$(AWS_ACCOUNT_ID)/logs/airflow
     - name: AIRFLOW_CONN_AWS_DEFAULT
       value: aws://
-    - name: API_URL
-      value: https://dugofbkmzxbl.cloudfront.net
     # Where the workers send what ingest runs landed: the StatsD exporter above.
     - name: STATSD_HOST
       value: data-pipelines-statsd
