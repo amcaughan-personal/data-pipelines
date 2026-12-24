@@ -13,8 +13,8 @@ terraform {
 }
 
 inputs = {
-  name                        = "data-pipelines"
-  description                 = "dbt and ad-hoc queries for data-pipelines"
+  name                        = "demo-eks-data-pipelines"
+  description                 = "dbt and ad-hoc queries for demo-eks-data-pipelines"
   results_location            = "s3://${dependency.bucket.outputs.name}/athena-results/"
   max_bytes_scanned_per_query = 1073741824 # 1 GiB: far more than a day of any feed
 }

@@ -1,8 +1,8 @@
 {
-  "uid": "data-pipelines",
+  "uid": "demo-eks-data-pipelines",
   "title": "Data pipelines",
   "tags": [
-    "data-pipelines"
+    "demo-eks-data-pipelines"
   ],
   "timezone": "utc",
   "refresh": "1m",

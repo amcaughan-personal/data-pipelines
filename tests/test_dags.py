@@ -113,8 +113,8 @@ def test_images_are_the_checkout_commit_s(tmp_path, monkeypatch):
     for dag in bag.dags.values():
         for task in dag.tasks:
             assert task.image.rsplit("/", 1)[1] in (
-                "data-pipelines-ingest:0123abc",
-                "data-pipelines-dbt:0123abc",
+                "demo-eks-data-pipelines-ingest:0123abc",
+                "demo-eks-data-pipelines-dbt:0123abc",
             )
 
 

@@ -40,7 +40,7 @@ jobs:
       terragrunt_working_dir: infra/terragrunt
       report_title: "Plan (applies after approval)"
     secrets:
-      aws_role_arn: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-plan-data-pipelines
+      aws_role_arn: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-plan-demo-eks-data-pipelines
 
   apply:
     needs: plan
@@ -60,4 +60,4 @@ jobs:
       infra_paths: infra pipelines .tool-versions
       aws_region: us-east-2
     secrets:
-      aws_role_arn: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-apply-data-pipelines
+      aws_role_arn: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-apply-demo-eks-data-pipelines

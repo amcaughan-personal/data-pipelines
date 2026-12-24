@@ -13,7 +13,7 @@ terraform {
 }
 
 inputs = {
-  name         = "data_pipelines_raw"
+  name         = "demo_eks_data_pipelines_raw"
   description  = "Rows as the API returned them, two tables per feed (live/raw-tables)."
   location_uri = "s3://${dependency.bucket.outputs.name}/raw/"
 }

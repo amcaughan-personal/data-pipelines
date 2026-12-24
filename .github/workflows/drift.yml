@@ -24,4 +24,4 @@ jobs:
       report_title: "Drift check"
       fail_on_changes: true
     secrets:
-      aws_role_arn: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-plan-data-pipelines
+      aws_role_arn: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-plan-demo-eks-data-pipelines

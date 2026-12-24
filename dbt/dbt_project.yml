@@ -1,6 +1,6 @@
-name: data_pipelines
+name: demo_eks_data_pipelines
 version: "1.0.0"
-profile: data_pipelines
+profile: demo_eks_data_pipelines
 
 model-paths: ["models"]
 macro-paths: ["macros"]
@@ -17,9 +17,9 @@ flags:
   send_anonymous_usage_stats: false
 
 models:
-  data_pipelines:
+  demo_eks_data_pipelines:
     # One folder per pipeline (models/<pipeline>/), one Glue database per layer:
-    # data_pipelines_<layer> (the profile's schema + the layer).
+    # demo_eks_data_pipelines_<layer> (the profile's schema + the layer).
     +persist_docs: {relation: true, columns: true}
     # One folder per pipeline, each with the same layers.
     sales: &layers

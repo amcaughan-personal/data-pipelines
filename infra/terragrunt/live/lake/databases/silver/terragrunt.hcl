@@ -13,7 +13,7 @@ terraform {
 }
 
 inputs = {
-  name         = "data_pipelines_silver"
+  name         = "demo_eks_data_pipelines_silver"
   description  = "Cleaned, deduplicated and joined. Built by dbt."
   location_uri = "s3://${dependency.bucket.outputs.name}/tables/silver/"
 }

@@ -7,13 +7,13 @@
 #   or when it ran, how many runs);
 # - every task pod that failed (they're kept until deleted), with the end of its log.
 #
-# Airflow's UI shows the same and more: kubectl -n data-pipelines port-forward
-# svc/data-pipelines-api-server 8080, then http://localhost:8080.
+# Airflow's UI shows the same and more: kubectl -n demo-eks-data-pipelines port-forward
+# svc/demo-eks-data-pipelines-api-server 8080, then http://localhost:8080.
 set -euo pipefail
-ns=data-pipelines
+ns=demo-eks-data-pipelines
 
 echo "DAGs (latest run)"
-kubectl -n "$ns" exec -i deploy/data-pipelines-scheduler -c scheduler -- python - 2>/dev/null <<'PY'
+kubectl -n "$ns" exec -i deploy/demo-eks-data-pipelines-scheduler -c scheduler -- python - 2>/dev/null <<'PY'
 from airflow.models import DagModel, DagRun
 from airflow.utils.session import create_session
 

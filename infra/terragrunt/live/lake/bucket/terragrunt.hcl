@@ -13,6 +13,6 @@ terraform {
 }
 
 inputs = {
-  name              = "data-pipelines-lake-${get_aws_account_id()}"
+  name              = "demo-eks-data-pipelines-lake-${get_aws_account_id()}"
   expire_after_days = { "athena-results/" = 7, "logs/" = 30 }
 }
