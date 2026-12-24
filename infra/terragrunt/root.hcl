@@ -15,7 +15,7 @@ locals {
   # On every taggable resource, so anything in the console points back to the code
   # that manages it: the repo, and the Terragrunt stack within it.
   common_tags = {
-    Repo      = "amcaughan-personal/data-pipelines"
+    Repo      = "amcaughan-personal/demo-eks-data-pipelines"
     Stack     = path_relative_to_include() # e.g. live/registry
     ManagedBy = "terragrunt"
     Owner     = "amcaughan"
@@ -25,7 +25,7 @@ locals {
 # personal-infra's boundary for this repo's IAM roles (see its github-ci-apply-role module).
 # Every unit that creates a role passes it to the role's module.
 inputs = {
-  permissions_boundary_name = "github-ci-boundary-data-pipelines"
+  permissions_boundary_name = "github-ci-boundary-demo-eks-data-pipelines"
 }
 
 remote_state {
@@ -33,7 +33,7 @@ remote_state {
 
   config = {
     bucket       = "amcaughan-tf-state-projects-us-east-2"
-    key          = "data-pipelines/${path_relative_to_include()}/terraform.tfstate"
+    key          = "demo-eks-data-pipelines/${path_relative_to_include()}/terraform.tfstate"
     region       = local.aws_region
     encrypt      = true
     use_lockfile = true

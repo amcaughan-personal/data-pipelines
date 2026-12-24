@@ -8,5 +8,5 @@ terraform {
 }
 
 inputs = {
-  name = "data-pipelines-dbt"
+  name = "demo-eks-data-pipelines-dbt"
 }

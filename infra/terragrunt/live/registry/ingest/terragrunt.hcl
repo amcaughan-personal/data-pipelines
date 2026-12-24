@@ -8,5 +8,5 @@ terraform {
 }
 
 inputs = {
-  name = "data-pipelines-ingest"
+  name = "demo-eks-data-pipelines-ingest"
 }

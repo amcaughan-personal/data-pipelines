@@ -14,8 +14,8 @@ terraform {
 }
 
 inputs = {
-  name_prefix     = "data-pipelines"
-  namespace       = "data-pipelines"
+  name_prefix     = "demo-eks-data-pipelines"
+  namespace       = "demo-eks-data-pipelines"
   service_account = "airflow"
 
   statements = [

@@ -39,5 +39,5 @@ jobs:
       paths: ${{ matrix.paths }}
       aws_region: us-east-2
     secrets:
-      IMAGES_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-images-data-pipelines-images
+      IMAGES_ROLE_ARN: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-ci-images-demo-eks-data-pipelines-images
       REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-2.amazonaws.com

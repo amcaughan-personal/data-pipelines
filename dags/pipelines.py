@@ -53,7 +53,7 @@ def commit() -> str:
 ACCOUNT = os.environ["AWS_ACCOUNT_ID"]
 REGION = os.environ["AWS_REGION"]
 IMAGE_TAG = os.environ.get("IMAGE_TAG") or commit()
-LAKE_BUCKET = f"data-pipelines-lake-{ACCOUNT}"
+LAKE_BUCKET = f"demo-eks-data-pipelines-lake-{ACCOUNT}"
 
 # What every task pod gets besides its own arguments: the platform's account and region, and
 # (only on the local kind cluster, which has no Pod Identity) short-lived AWS credentials.
@@ -64,7 +64,7 @@ TASK_ENV_FROM = [
 
 
 def image(name: str) -> str:
-    return f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/data-pipelines-{name}:{IMAGE_TAG}"
+    return f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/demo-eks-data-pipelines-{name}:{IMAGE_TAG}"
 
 
 def feed_asset(pipeline: str, feed: str) -> Asset:
@@ -130,7 +130,7 @@ def task_pod(task_id: str, pod_name: str, image_name: str, arguments: list[str],
         image=image(image_name),
         arguments=arguments,
         env_from=TASK_ENV_FROM,
-        # Its IAM role (data-pipelines-pod-tasks) comes with this service account.
+        # Its IAM role (demo-eks-data-pipelines-pod-tasks) comes with this service account.
         service_account_name="tasks",
         container_resources=k8s.V1ResourceRequirements(
             requests={"cpu": "100m", "memory": memory}, limits={"memory": memory}

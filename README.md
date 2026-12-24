@@ -1,4 +1,4 @@
-# data-pipelines
+# demo-eks-data-pipelines
 
 Data pipelines that run on Airflow on the shared EKS cluster from
 [eks-platform](https://github.com/amcaughan-personal/eks-platform), as its first tenant team.
@@ -20,16 +20,16 @@ join up by store. Why it's built this way, and what each choice gives up:
 ## How it fits with eks-platform
 
 - **eks-platform** runs the cluster and the shared add-ons (Argo CD, Postgres, monitoring), and onboards this
-  repo as a tenant with one file, `gitops/tenants/data-pipelines/values.yaml`: a namespace
+  repo as a tenant with one file, `gitops/tenants/demo-eks-data-pipelines/values.yaml`: a namespace
   with a budget and default pod sizes, an Argo CD project limited to this repo's `k8s/`
   folder and that namespace, traffic into the namespace only from inside it, and Pod
   Identity links from its service accounts to this repo's roles.
-- **Pod roles** must be named `data-pipelines-pod-<name>` (this repo's CI already creates
+- **Pod roles** must be named `demo-eks-data-pipelines-pod-<name>` (this repo's CI already creates
   roles only with its own prefix and permissions boundary). eks-platform's CI role may hand
   any such role to pods, so no personal-infra change is needed per role.
 - **Each pod role trusts only its own pods.** Pod Identity tags every credential request with
   the cluster, namespace and service account; each role's trust policy requires
-  `kubernetes-namespace = data-pipelines` and its own `kubernetes-service-account`, so the role
+  `kubernetes-namespace = demo-eks-data-pipelines` and its own `kubernetes-service-account`, so the role
   refuses any other pods, even ones the platform linked it to by mistake.
 - **This repo** owns the work: its own Airflow, pipeline definitions, DAGs, container images, and its own AWS
   resources (buckets, Glue databases, the IAM roles its pods use).
@@ -50,7 +50,7 @@ infra/         Terragrunt. modules/: one AWS building block each (bucket, Glue d
                Athena workgroup, ECR repository, raw table, pod role). live/<group>/<unit>/:
                one terragrunt.hcl per instance of a module, plus dependencies.hcl when it
                reads other units' outputs. Plan a group with `terragrunt run --all plan` from
-               its folder. One environment, like the cluster. Pod roles: data-pipelines-pod-*
+               its folder. One environment, like the cluster. Pod roles: demo-eks-data-pipelines-pod-*
 scripts/       status.sh: every DAG's latest run, and failed task pods with their logs
 ```
 
@@ -76,7 +76,7 @@ the UI or with `airflow dags unpause`. Then:
 
 ```bash
 scripts/status.sh                                                    # runs, failed pods
-kubectl -n data-pipelines port-forward svc/data-pipelines-api-server 8080   # Airflow UI
+kubectl -n demo-eks-data-pipelines port-forward svc/demo-eks-data-pipelines-api-server 8080   # Airflow UI
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80          # "Data pipelines" dashboard
 ```
 
@@ -84,7 +84,7 @@ Either way, tasks use this AWS account's image registry and lake bucket, so runn
 means applying `infra/` to your own account first. On kind, pods use your AWS session's
 credentials, which last about an hour: when tasks fail
 with expired credentials, run eks-platform's `scripts/local-cluster.sh credentials
-data-pipelines tasks` again.
+demo-eks-data-pipelines tasks` again.
 
 **Alerts** (in Grafana and Alertmanager): a DAG run failed, a feed more than two of its
 intervals behind, a feed that hasn't started an hour after the cluster came up, Airflow's
@@ -95,9 +95,9 @@ whole hours (the same files hourly runs write; windows of up to about 14 hours f
 feeds, the API's limit), then rebuild the models from the history tables:
 
 ```bash
-docker run --rm --env-file aws.env <registry>/data-pipelines-ingest:<commit> \
+docker run --rm --env-file aws.env <registry>/demo-eks-data-pipelines-ingest:<commit> \
   --pipeline sales --feed transactions --start 2026-11-24T00:00:00Z --end 2026-11-24T06:00:00Z
-docker run --rm --env-file aws.env <registry>/data-pipelines-dbt:<commit> \
+docker run --rm --env-file aws.env <registry>/demo-eks-data-pipelines-dbt:<commit> \
   build --full-refresh --vars '{backfill: true}'
 ```
 

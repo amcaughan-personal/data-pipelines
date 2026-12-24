@@ -4,8 +4,8 @@ dependency "bucket" {
   config_path = "../../lake/bucket"
 
   mock_outputs = {
-    name = "data-pipelines-lake-000000000000"
-    arn  = "arn:aws:s3:::data-pipelines-lake-000000000000"
+    name = "demo-eks-data-pipelines-lake-000000000000"
+    arn  = "arn:aws:s3:::demo-eks-data-pipelines-lake-000000000000"
   }
   mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "providers", "show"]
 }

@@ -42,12 +42,12 @@ airflow:
   env:
     # Task logs go to logs/airflow in our lake (built from the account in ConfigMap aws).
     - name: AIRFLOW__LOGGING__REMOTE_BASE_LOG_FOLDER
-      value: s3://data-pipelines-lake-$(AWS_ACCOUNT_ID)/logs/airflow
+      value: s3://demo-eks-data-pipelines-lake-$(AWS_ACCOUNT_ID)/logs/airflow
     - name: AIRFLOW_CONN_AWS_DEFAULT
       value: aws://
     # Where the workers send what ingest runs landed: the StatsD exporter above.
     - name: STATSD_HOST
-      value: data-pipelines-statsd
+      value: demo-eks-data-pipelines-statsd
 
   fernetKeySecretName: airflow-keys
   apiSecretKeySecretName: airflow-keys
@@ -65,7 +65,7 @@ airflow:
   dags:
     gitSync:
       enabled: true
-      repo: https://github.com/amcaughan-personal/data-pipelines.git
+      repo: https://github.com/amcaughan-personal/demo-eks-data-pipelines.git
       branch: main
       subPath: dags
       period: 60s
@@ -91,7 +91,7 @@ airflow:
     enabled: false
 
   # Every Airflow component runs as `airflow`, the service account the platform links to our
-  # role data-pipelines-pod-airflow (task logs in S3).
+  # role demo-eks-data-pipelines-pod-airflow (task logs in S3).
   # Memory requests are what each component used on EKS (kubectl top), so Karpenter packs
   # nodes by what pods really use: under-requesting got a worker evicted for memory.
   apiServer:

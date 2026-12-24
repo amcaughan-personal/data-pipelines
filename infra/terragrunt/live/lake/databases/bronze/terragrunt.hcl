@@ -13,7 +13,7 @@ terraform {
 }
 
 inputs = {
-  name         = "data_pipelines_bronze"
+  name         = "demo_eks_data_pipelines_bronze"
   description  = "Raw rows with proper types and names, one row per source row. Built by dbt."
   location_uri = "s3://${dependency.bucket.outputs.name}/tables/bronze/"
 }
