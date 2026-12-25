@@ -1,5 +1,8 @@
 # demo-eks-data-pipelines
 
+> **Paused.** The AWS resources are torn down to save cost, so nothing is running. The code,
+> infrastructure and CI are all here; [Resuming](#resuming) brings it back.
+
 Data pipelines that run on Airflow on the shared EKS cluster from
 [eks-platform](https://github.com/amcaughan-personal/eks-platform), as its first tenant team.
 Each pipeline pulls a feed from the [data-simulator API](https://github.com/amcaughan-personal/data-simulator-api),
@@ -67,6 +70,16 @@ scripts/       status.sh: every DAG's latest run, and failed task pods with thei
   the DAGs run the images of the commit they were loaded from.
 - **Infrastructure:** pull requests get a plan comment; main applies after approval
   (`infra-production`). Destroys go by hand.
+
+## Resuming
+
+1. Run [terragrunt-apply](.github/workflows/terragrunt-apply.yml) (*Run workflow*) and approve it.
+   It creates the lake, the image registries and the pod roles.
+2. Revert the commit that paused it (`git log --grep '^Pause'`), which turns the automatic
+   triggers back on. Merging that builds both images.
+3. In eks-platform, set `enabled: true` in `gitops/clusters/main/tenants.yaml` and run its
+   cluster-up, which links the pod roles (also needed if the cluster is already up).
+4. Unpause the DAGs, as below. The lake starts empty and fills from the latest complete interval on.
 
 ## Running it
 
