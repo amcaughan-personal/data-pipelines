@@ -9,8 +9,8 @@ name: images
 # registries.
 
 on:
-  push:
-    branches: [main]
+  # Paused while this project's AWS resources are torn down (see the README): runs only when
+  # started by hand.
   workflow_dispatch:
 
 permissions:
